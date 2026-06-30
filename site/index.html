@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MCP Recruiter - 技术方案招聘系统</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: #f5f5f5;
+            color: #333;
+            line-height: 1.6;
+            overflow-x: hidden;
+        }
+
+        /* 导航栏 */
+        nav {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            background: rgba(26, 54, 93, 0.95);
+            backdrop-filter: blur(10px);
+            z-index: 1000;
+            box-shadow: 0 2px 20px rgba(0,0,0,0.1);
+        }
+
+        nav .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        nav .logo {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: white;
+        }
+
+        nav ul {
+            list-style: none;
+            display: flex;
+            gap: 2rem;
+        }
+
+        nav a {
+            color: rgba(255,255,255,0.9);
+            text-decoration: none;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+        }
+
+        nav a:hover, nav a.active {
+            background: rgba(255,255,255,0.15);
+            color: white;
+        }
+
+        /* 页面容器 */
+        .page {
+            display: none;
+            min-height: 100vh;
+            padding-top: 80px;
+            animation: fadeIn 0.5s ease-in;
+        }
+
+        .page.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+
+        /* 首页 Hero */
+        .hero {
+            background: linear-gradient(135deg, #1a365d 0%, #2d5f8a 100%);
+            color: white;
+            padding: 6rem 2rem;
+            text-align: center;
+            margin-top: -80px;
+            padding-top: 10rem;
+        }
+
+        .hero h1 {
+            font-size: 3.5rem;
+            margin-bottom: 1rem;
+            animation: slideDown 0.8s ease-out;
+        }
+
+        .hero p {
+            font-size: 1.5rem;
+            opacity: 0.95;
+            margin-bottom: 2rem;
+            animation: slideUp 0.8s ease-out;
+        }
+
+        .hero .subtitle {
+            font-size: 1.1rem;
+            opacity: 0.85;
+            max-width: 800px;
+            margin: 0 auto 3rem;
+            line-height: 1.8;
+        }
+
+        @keyframes slideDown {
+            from { opacity: 0; transform: translateY(-30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .cta-button {
+            display: inline-block;
+            background: white;
+            color: #1a365d;
+            padding: 1rem 2.5rem;
+            border-radius: 50px;
+            text-decoration: none;
+            font-weight: bold;
+            font-size: 1.1rem;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+
+        .cta-button:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 6px 25px rgba(0,0,0,0.3);
+        }
+
+        /* 特性卡片 */
+        .features {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 2rem;
+            margin: 4rem 0;
+        }
+
+        .feature-card {
+            background: white;
+            padding: 2.5rem;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .feature-card:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 8px 30px rgba(0,0,0,0.15);
+        }
+
+        .feature-icon {
+            font-size: 3rem;
+            margin-bottom: 1rem;
+        }
+
+        .feature-card h3 {
+            color: #1a365d;
+            font-size: 1.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .feature-card p {
+            color: #666;
+            line-height: 1.8;
+        }
+
+        /* 设计思路页面 */
+        .design-section {
+            background: white;
+            padding: 3rem;
+            border-radius: 12px;
+            margin: 2rem 0;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+        }
+
+        .design-section h2 {
+            color: #1a365d;
+            font-size: 2.5rem;
+            margin-bottom: 2rem;
+            text-align: center;
+        }
+
+        .metaphor-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 2rem;
+            margin: 3rem 0;
+        }
+
+        .metaphor-item {
+            background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
+            padding: 2rem;
+            border-radius: 10px;
+            border-left: 4px solid #2d5f8a;
+            transition: all 0.3s ease;
+        }
+
+        .metaphor-item:hover {
+            transform: scale(1.03);
+            box-shadow: 0 6px 20px rgba(0,0,0,0.12);
+        }
+
+        .metaphor-item h4 {
+            color: #1a365d;
+            font-size: 1.3rem;
+            margin-bottom: 1rem;
+        }
+
+        .metaphor-item .emoji {
+            font-size: 2.5rem;
+            margin-bottom: 0.5rem;
+        }
+
+        /* 核心功能页面 */
+        .pipeline {
+            position: relative;
+            margin: 3rem 0;
+        }
+
+        .pipeline-step {
+            background: white;
+            padding: 2.5rem;
+            border-radius: 12px;
+            margin-bottom: 2rem;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+            position: relative;
+            transition: all 0.3s ease;
+        }
+
+        .pipeline-step:hover {
+            transform: translateX(10px);
+            box-shadow: 0 6px 25px rgba(0,0,0,0.12);
+        }
+
+        .pipeline-step::before {
+            content: '';
+            position: absolute;
+            left: -30px;
+            top: 50%;
+            width: 20px;
+            height: 20px;
+            background: #2d5f8a;
+            border-radius: 50%;
+            transform: translateY(-50%);
+        }
+
+        .pipeline-step::after {
+            content: '';
+            position: absolute;
+            left: -21px;
+            top: 50%;
+            width: 2px;
+            height: calc(100% + 2rem);
+            background: #cbd5e1;
+            transform: translateY(-50%);
+        }
+
+        .pipeline-step:last-child::after {
+            display: none;
+        }
+
+        .step-number {
+            display: inline-block;
+            background: #2d5f8a;
+            color: white;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            text-align: center;
+            line-height: 40px;
+            font-weight: bold;
+            font-size: 1.2rem;
+            margin-bottom: 1rem;
+        }
+
+        .pipeline-step h3 {
+            color: #1a365d;
+            font-size: 1.8rem;
+            margin-bottom: 1rem;
+        }
+
+        .pipeline-step p {
+            color: #666;
+            font-size: 1.1rem;
+            line-height: 1.8;
+        }
+
+        /* 架构页面 */
+        .architecture {
+            background: white;
+            padding: 3rem;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+            margin: 2rem 0;
+        }
+
+        .arch-diagram {
+            background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
+            padding: 3rem;
+            border-radius: 10px;
+            margin: 2rem 0;
+            text-align: center;
+        }
+
+        .layer {
+            background: white;
+            padding: 1.5rem;
+            margin: 1rem 0;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            transition: all 0.3s ease;
+        }
+
+        .layer:hover {
+            transform: scale(1.02);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.15);
+        }
+
+        .layer h4 {
+            color: #2d5f8a;
+            font-size: 1.3rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .arrow {
+            font-size: 2rem;
+            color: #2d5f8a;
+            margin: 1rem 0;
+        }
+
+        /* 响应式 */
+        @media (max-width: 768px) {
+            .hero h1 { font-size: 2rem; }
+            .hero p { font-size: 1.2rem; }
+            nav ul { gap: 1rem; }
+            nav a { padding: 0.4rem 0.8rem; font-size: 0.9rem; }
+            .pipeline-step::before, .pipeline-step::after { display: none; }
+        }
+    </style>
+</head>
+<body>
+    <nav>
+        <div class="container">
+            <div class="logo">🎯 MCP Recruiter</div>
+            <ul>
+                <li><a href="#home" class="nav-link active" data-page="home">首页</a></li>
+                <li><a href="#design" class="nav-link" data-page="design">设计思路</a></li>
+                <li><a href="#features" class="nav-link" data-page="features">核心功能</a></li>
+                <li><a href="#architecture" class="nav-link" data-page="architecture">系统架构</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <!-- 首页 -->
+    <div id="home" class="page active">
+        <div class="hero">
+            <h1>MCP Recruiter</h1>
+            <p>技术方案招聘系统</p>
+            <p class="subtitle">
+                将MCP工具、API、Agent和Skill的筛选评估，类比为一次完整的招聘流程。<br>
+                从需求定义到最终录用，用系统化的方法找到最适合的技术方案。
+            </p>
+            <a href="#design" class="nav-link cta-button" data-page="design">了解设计思路 →</a>
+        </div>
+
+        <div class="container">
+            <div class="features">
+                <div class="feature-card">
+                    <div class="feature-icon">📋</div>
+                    <h3>结构化需求</h3>
+                    <p>通过交互式TUI界面，引导用户生成标准化的职位描述（JD），明确技术需求和评估标准。</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">🔍</div>
+                    <h3>多源海选</h3>
+                    <p>从GitHub、npm、MCP Hub等多个平台自动搜索候选人，并标准化为统一的简历格式。</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">⚖️</div>
+                    <h3>四维评分</h3>
+                    <p>能力、健康度、生态、测试四个维度加权打分，全方位评估每个候选方案的优劣。</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">🧪</div>
+                    <h3>沙盒笔试</h3>
+                    <p>在Docker或子进程沙盒中执行测试用例，验证候选方案的实际功能和稳定性。</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">📊</div>
+                    <h3>可视化报告</h3>
+                    <p>生成精美的HTML报告，包含雷达图、排名对比和录用建议，一目了然。</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">🔌</div>
+                    <h3>插件扩展</h3>
+                    <p>支持自定义候选人类型和评分因子，通过插件机制灵活扩展系统能力。</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 设计思路 -->
+    <div id="design" class="page">
+        <div class="container">
+            <div class="design-section">
+                <h2>💡 设计思路：招聘流程类比</h2>
+                <p style="text-align: center; font-size: 1.2rem; color: #666; margin-bottom: 3rem;">
+                    我们相信，选择技术方案就像招聘员工一样，需要系统化的流程和科学的评估方法。
+                </p>
+
+                <div class="metaphor-grid">
+                    <div class="metaphor-item">
+                        <div class="emoji">📝</div>
+                        <h4>需求定义 = 职位描述</h4>
+                        <p>就像招聘需要先写JD一样，我们首先通过交互式问答，帮你明确需要什么样的MCP工具或技术方案。</p>
+                    </div>
+                    <div class="metaphor-item">
+                        <div class="emoji">🌊</div>
+                        <h4>海选 = 多源搜索</h4>
+                        <p>从GitHub、npm、MCP Hub等多个"招聘渠道"搜索候选方案，并统一格式化为"简历"。</p>
+                    </div>
+                    <div class="metaphor-item">
+                        <div class="emoji">🎯</div>
+                        <h4>初试 = 筛选评分</h4>
+                        <p>硬性条件过滤（如是否支持所需协议），加上四维度的加权评分，筛选出优质候选者。</p>
+                    </div>
+                    <div class="metaphor-item">
+                        <div class="emoji">💻</div>
+                        <h4>笔试 = 沙盒测试</h4>
+                        <p>在隔离的沙盒环境中运行测试场景，验证候选方案的实际表现，就像技术面试的coding环节。</p>
+                    </div>
+                    <div class="metaphor-item">
+                        <div class="emoji">🏆</div>
+                        <h4>终面 = 综合评估</h4>
+                        <p>汇总所有数据，生成可视化报告和排名，给出明确的"录用建议"。</p>
+                    </div>
+                    <div class="metaphor-item">
+                        <div class="emoji">🎉</div>
+                        <h4>录用 = 方案选定</h4>
+                        <p>根据评估结果，推荐最佳方案，并提供备选选项，让你做出明智的技术决策。</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 核心功能 -->
+    <div id="features" class="page">
+        <div class="container">
+            <div class="design-section">
+                <h2>🚀 核心功能流程</h2>
+                <p style="text-align: center; font-size: 1.2rem; color: #666; margin-bottom: 3rem;">
+                    从需求到决策，完整的五步评估流程
+                </p>
+
+                <div class="pipeline">
+                    <div class="pipeline-step">
+                        <div class="step-number">1</div>
+                        <h3>交互式需求生成</h3>
+                        <p>
+                            使用基于Typer和Rich的交互式命令行界面，通过问答方式引导你定义技术需求。
+                            系统会根据你的回答，自动生成结构化的职位描述（JD），包含必需功能、
+                            优先级权重和评估标准。支持保存为YAML格式，方便复用和分享。
+                        </p>
+                    </div>
+
+                    <div class="pipeline-step">
+                        <div class="step-number">2</div>
+                        <h3>多源候选搜索</h3>
+                        <p>
+                            同时从多个数据源搜索候选方案：GitHub仓库（星标、活跃度）、npm包（下载量、维护状态）、
+                            MCP Hub（专用工具库）等。所有结果统一标准化为"简历"格式，包含关键指标、
+                            功能特性和元数据信息。
+                        </p>
+                    </div>
+
+                    <div class="pipeline-step">
+                        <div class="step-number">3</div>
+                        <h3>智能筛选与评分</h3>
+                        <p>
+                            <strong>硬性过滤：</strong>首先排除不满足基本要求的候选者（如不支持必需协议、版本不兼容等）。<br>
+                            <strong>四维评分：</strong>对通过初试的候选者进行能力（功能匹配度）、健康度（代码质量、维护活跃度）、
+                            生态（社区规模、依赖关系）、测试（测试覆盖率、CI状态）四个维度的加权打分。
+                        </p>
+                    </div>
+
+                    <div class="pipeline-step">
+                        <div class="step-number">4</div>
+                        <h3>沙盒化测试执行</h3>
+                        <p>
+                            为排名靠前的候选者创建隔离的测试环境（Docker容器或子进程沙盒），
+                            运行预定义的测试场景。捕获输出、日志和性能指标，验证候选方案在真实场景下的表现。
+                            支持并行执行，提高评估效率。
+                        </p>
+                    </div>
+
+                    <div class="pipeline-step">
+                        <div class="step-number">5</div>
+                        <h3>可视化报告生成</h3>
+                        <p>
+                            使用Jinja2模板引擎生成精美的HTML报告，包含：候选人排名表格、
+                            综合评分对比柱状图、四维雷达图、优劣势分析、以及最终的录用建议。
+                            报告支持离线查看，方便分享给团队成员。
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 系统架构 -->
+    <div id="architecture" class="page">
+        <div class="container">
+            <div class="architecture">
+                <h2 style="text-align: center; color: #1a365d; font-size: 2.5rem; margin-bottom: 2rem;">🏗️ 系统架构</h2>
+                <p style="text-align: center; font-size: 1.2rem; color: #666; margin-bottom: 3rem;">
+                    模块化设计，灵活可扩展
+                </p>
+
+                <div class="arch-diagram">
+                    <div class="layer">
+                        <h4>🎨 CLI交互层</h4>
+                        <p>Typer + Rich 提供友好的命令行界面</p>
+                    </div>
+                    <div class="arrow">↓</div>
+                    <div class="layer">
+                        <h4>🧠 核心业务层</h4>
+                        <p>状态管理、配置加载、流程控制</p>
+                    </div>
+                    <div class="arrow">↓</div>
+                    <div class="layer">
+                        <h4>🔌 扩展插件层</h4>
+                        <p>CandidateTypeHandler接口、自定义评分因子、entry point注册</p>
+                    </div>
+                    <div class="arrow">↓</div>
+                    <div class="layer">
+                        <h4>🔍 数据源层</h4>
+                        <p>GitHub API、npm Registry、MCP Hub、Web搜索</p>
+                    </div>
+                    <div class="arrow">↓</div>
+                    <div class="layer">
+                        <h4>📊 评估与报告层</h4>
+                        <p>评分引擎、沙盒测试、HTML报告生成</p>
+                    </div>
+                </div>
+
+                <div style="margin-top: 3rem;">
+                    <h3 style="color: #1a365d; font-size: 1.8rem; margin-bottom: 1.5rem;">技术栈</h3>
+                    <div class="metaphor-grid">
+                        <div class="metaphor-item">
+                            <h4>🖥️ CLI框架</h4>
+                            <p><strong>Typer + Rich</strong><br>提供现代化的命令行交互体验，支持彩色输出、进度条、表格展示。</p>
+                        </div>
+                        <div class="metaphor-item">
+                            <h4>📦 数据模型</h4>
+                            <p><strong>Pydantic v2</strong><br>强类型数据验证，确保数据一致性和可靠性。</p>
+                        </div>
+                        <div class="metaphor-item">
+                            <h4>🌐 HTTP客户端</h4>
+                            <p><strong>httpx</strong><br>异步HTTP请求，高效获取多源数据。</p>
+                        </div>
+                        <div class="metaphor-item">
+                            <h4>🐳 沙盒执行</h4>
+                            <p><strong>Docker SDK / subprocess</strong><br>隔离的测试环境，安全执行候选代码。</p>
+                        </div>
+                        <div class="metaphor-item">
+                            <h4>🎨 模板引擎</h4>
+                            <p><strong>Jinja2</strong><br>灵活的HTML报告生成，支持自定义模板。</p>
+                        </div>
+                        <div class="metaphor-item">
+                            <h4>💾 持久化</h4>
+                            <p><strong>JSON / SQLite</strong><br>轻量级数据存储，支持缓存和历史记录。</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 页面切换逻辑
+        const navLinks = document.querySelectorAll('.nav-link');
+        const pages = document.querySelectorAll('.page');
+
+        function switchPage(pageId) {
+            // 隐藏所有页面
+            pages.forEach(page => {
+                page.classList.remove('active');
+            });
+
+            // 显示目标页面
+            const targetPage = document.getElementById(pageId);
+            if (targetPage) {
+                targetPage.classList.add('active');
+            }
+
+            // 更新导航栏激活状态
+            navLinks.forEach(link => {
+                link.classList.remove('active');
+                if (link.dataset.page === pageId) {
+                    link.classList.add('active');
+                }
+            });
+
+            // 滚动到顶部
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // 绑定点击事件
+        navLinks.forEach(link => {
+            link.addEventListener('click', (e) => {
+                e.preventDefault();
+                const pageId = link.dataset.page;
+                switchPage(pageId);
+                // 更新URL hash
+                history.pushState(null, null, `#${pageId}`);
+            });
+        });
+
+        // 处理浏览器前进后退
+        window.addEventListener('popstate', () => {
+            const hash = window.location.hash.slice(1) || 'home';
+            switchPage(hash);
+        });
+
+        // 页面加载时根据hash显示对应页面
+        window.addEventListener('DOMContentLoaded', () => {
+            const hash = window.location.hash.slice(1) || 'home';
+            switchPage(hash);
+        });
+
+        // 为feature-card添加点击跳转
+        document.querySelectorAll('.feature-card').forEach((card, index) => {
+            card.addEventListener('click', () => {
+                switchPage('features');
+            });
+        });
+    </script>
+</body>
+</html>
