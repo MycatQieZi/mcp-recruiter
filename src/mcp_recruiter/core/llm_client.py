@@ -3,11 +3,15 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
+import time
 from dataclasses import dataclass
 from typing import Any
 
 import httpx
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -44,9 +48,12 @@ class LLMClient:
         max_tokens: int = 2000,
         temperature: float = 0.3,
     ) -> dict[str, Any]:
-        """Send a chat completion request to OpenAI API."""
+        """Send a chat completion request to OpenAI API with retry on transient errors."""
         if not self.available:
             raise RuntimeError("OPENAI_API_KEY not set. Cannot use LLM features.")
+
+        max_retries = 3
+        base_delay = 1.0  # seconds
 
         async with httpx.AsyncClient(timeout=60) as client:
             payload: dict[str, Any] = {
@@ -58,16 +65,39 @@ class LLMClient:
             if response_format:
                 payload["response_format"] = response_format
 
-            resp = await client.post(
-                f"{self.base_url}/chat/completions",
-                headers={
-                    "Authorization": f"Bearer {self.api_key}",
-                    "Content-Type": "application/json",
-                },
-                json=payload,
-            )
-            resp.raise_for_status()
-            return resp.json()
+            for attempt in range(max_retries + 1):
+                try:
+                    resp = await client.post(
+                        f"{self.base_url}/chat/completions",
+                        headers={
+                            "Authorization": f"Bearer {self.api_key}",
+                            "Content-Type": "application/json",
+                        },
+                        json=payload,
+                    )
+                    # Retry on transient HTTP errors
+                    if resp.status_code in (429, 500, 503) and attempt < max_retries:
+                        delay = base_delay * (2 ** attempt)
+                        logger.warning(
+                            "LLM API returned %s, retrying in %.1fs (attempt %d/%d)",
+                            resp.status_code, delay, attempt + 1, max_retries,
+                        )
+                        time.sleep(delay)
+                        continue
+                    resp.raise_for_status()
+                    return resp.json()
+                except httpx.HTTPStatusError:
+                    raise
+                except httpx.HTTPError as exc:
+                    if attempt < max_retries:
+                        delay = base_delay * (2 ** attempt)
+                        logger.warning(
+                            "LLM request failed: %s, retrying in %.1fs (attempt %d/%d)",
+                            exc, delay, attempt + 1, max_retries,
+                        )
+                        time.sleep(delay)
+                        continue
+                    raise
 
     def _parse_json_response(self, response: dict[str, Any]) -> dict[str, Any]:
         """Parse JSON from OpenAI response."""

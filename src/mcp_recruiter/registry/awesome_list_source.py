@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import re
 from datetime import datetime
 from typing import Any
@@ -150,17 +151,19 @@ class AwesomeListSource(AbstractRegistrySource):
         return candidates
 
     async def _enrich_github_stars(self, candidates: list[RawCandidate]):
-        """Fetch star counts for GitHub repos found in awesome lists."""
+        """Fetch star counts for GitHub repos found in awesome lists concurrently."""
         github_repos = [c for c in candidates if "github.com" in c.url]
 
         if not github_repos:
             return
 
-        async with httpx.AsyncClient(timeout=30) as client:
-            for c in github_repos:
-                match = re.search(r'github\.com/([^/]+/[^/\s#]+)', c.url)
+        semaphore = asyncio.Semaphore(5)
+
+        async def _fetch_one(client: httpx.AsyncClient, candidate: RawCandidate):
+            async with semaphore:
+                match = re.search(r'github\.com/([^/]+/[^/\s#]+)', candidate.url)
                 if not match:
-                    continue
+                    return
                 repo = match.group(1).rstrip('/')
                 try:
                     resp = await client.get(
@@ -169,20 +172,26 @@ class AwesomeListSource(AbstractRegistrySource):
                     )
                     if resp.status_code == 200:
                         data = resp.json()
-                        c.stars = data.get("stargazers_count", 0)
-                        c.language = data.get("language", "")
-                        c.topics = data.get("topics", c.topics)
-                        c.open_issues = data.get("open_issues_count", 0)
-                        c.license = (data.get("license") or {}).get("spdx_id", "")
+                        candidate.stars = data.get("stargazers_count", 0)
+                        candidate.language = data.get("language", "")
+                        candidate.topics = data.get("topics", candidate.topics)
+                        candidate.open_issues = data.get("open_issues_count", 0)
+                        candidate.license = (data.get("license") or {}).get("spdx_id", "")
                         pushed = data.get("pushed_at")
                         if pushed:
                             try:
-                                c.last_updated = datetime.strptime(pushed, "%Y-%m-%dT%H:%M:%SZ")
+                                candidate.last_updated = datetime.strptime(
+                                    pushed, "%Y-%m-%dT%H:%M:%SZ"
+                                )
                             except ValueError:
                                 pass
-                        c.raw_data = data
+                        candidate.raw_data = data
                 except httpx.HTTPError:
-                    continue
+                    return
+
+        async with httpx.AsyncClient(timeout=30) as client:
+            tasks = [_fetch_one(client, c) for c in github_repos]
+            await asyncio.gather(*tasks)
 
     @staticmethod
     def _extract_topics(name: str, description: str) -> list[str]:

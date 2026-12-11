@@ -12,11 +12,19 @@ from ..core.models import (
     StageScore,
     TestResult,
 )
-from ..screening.soft_scorer import score_capability, score_ecosystem, score_health
+from .factors import (
+    compute_capability_score,
+    compute_ecosystem_score,
+    compute_health_score,
+    compute_test_score,
+)
 
 
 class ScoringEngine:
-    """Aggregate all dimension scores into composite rankings."""
+    """Aggregate all dimension scores into composite rankings.
+
+    Uses factors.py as the single source of truth for scoring logic.
+    """
 
     def compute_score_cards(
         self,
@@ -32,11 +40,11 @@ class ScoringEngine:
             cid = str(resume.candidate_id)
             tests = test_results.get(cid, [])
 
-            # Dimension scores (0-1)
-            cap = score_capability(resume, job)
-            health = score_health(resume.health)
-            eco = score_ecosystem(resume.ecosystem)
-            test_score = self._compute_test_dimension(tests)
+            # Dimension scores (0-1) — all from factors.py
+            cap = compute_capability_score(resume, job)
+            health = compute_health_score(resume)
+            eco = compute_ecosystem_score(resume)
+            test_score = compute_test_score(tests)
 
             # Composite (0-100)
             composite = (
@@ -84,16 +92,6 @@ class ScoringEngine:
             card.rank = i + 1
 
         return cards
-
-    @staticmethod
-    def _compute_test_dimension(tests: list[TestResult]) -> float:
-        if not tests:
-            return 0.0
-        success = sum(t.success_rate for t in tests) / len(tests)
-        quality = sum(t.output_quality_score for t in tests) / len(tests)
-        avg_p95 = sum(t.p95_latency_ms for t in tests) / len(tests)
-        latency = 1.0 / (1.0 + avg_p95 / 5000.0)
-        return 0.5 * success + 0.25 * quality + 0.25 * latency
 
     @staticmethod
     def _get_test_metric(tests: list[TestResult], metric: str) -> float:

@@ -29,9 +29,13 @@ from ..sandbox.manager import SandboxManager
 from ..sandbox.scenario_loader import load_scenarios_from_yaml
 from ..sandbox.test_runner import TestRunner
 from ..scoring.engine import ScoringEngine
+from ..scoring.factors import (
+    compute_capability_score,
+    compute_ecosystem_score,
+    compute_health_score,
+)
 from ..screening.hard_filter import apply_hard_filters
 from ..screening.resume_builder import build_resume
-from ..screening.soft_scorer import score_capability, score_ecosystem, score_health
 from .interactive import interactive_create_job
 
 app = typer.Typer(
@@ -260,9 +264,9 @@ def _run_pipeline(
 
     scored_cards = []
     for resume in passed_resumes:
-        cap = score_capability(resume, job)
-        health = score_health(resume.health)
-        eco = score_ecosystem(resume.ecosystem)
+        cap = compute_capability_score(resume, job)
+        health = compute_health_score(resume)
+        eco = compute_ecosystem_score(resume)
         composite = (
             cap * weights.capability
             + health * weights.health
