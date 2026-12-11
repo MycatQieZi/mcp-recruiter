@@ -105,27 +105,33 @@ class SandboxManager:
     def _run_single_test(self, resume: Resume, test_case) -> dict[str, Any]:
         """Run a single test case against the candidate.
 
-        Attempts to run the MCP tool via npx or npm in a subprocess.
-        If the tool is not installable or the call fails, returns a partial result.
+        Uses a temporary JS script file to avoid shell injection.
+        Parameters are passed via a JSON config file.
         """
         pkg_name = resume.display_name
+        args_dict = test_case.mcp_arguments if hasattr(test_case, 'mcp_arguments') else {}
 
-        # Build the command to invoke the MCP tool
-        # Most MCP servers are invoked via: npx -y <package-name> <tool> <args>
-        args_json = json.dumps(test_case.mcp_arguments) if hasattr(test_case, 'mcp_arguments') else "{}"
+        # Write config to a temp JSON file (safe parameter passing)
+        config = {
+            "pkg_name": pkg_name,
+            "tool_name": test_case.mcp_tool_name,
+            "arguments": args_dict,
+        }
+        config_path = self.workspace_dir / "test_config.json"
+        config_path.write_text(json.dumps(config, ensure_ascii=False), encoding="utf-8")
 
-        # Attempt: use a simple node script to call the MCP tool via stdio
-        cmd = self._build_test_command(pkg_name, test_case.mcp_tool_name, args_json)
+        # Write the test runner script
+        script_path = self.workspace_dir / "test_runner.js"
+        script_path.write_text(self._get_test_script(), encoding="utf-8")
 
         try:
             result = subprocess.run(
-                cmd,
+                ["node", str(script_path)],
                 capture_output=True,
                 text=True,
                 timeout=min(self.timeout, 30),
-                shell=True,
-                env={**os.environ, "NODE_ENV": "test"},
                 cwd=str(self.workspace_dir),
+                env={**os.environ, "NODE_ENV": "test"},
             )
             return {
                 "exit_code": result.returncode,
@@ -137,29 +143,53 @@ class SandboxManager:
         except Exception as e:
             return {"exit_code": -1, "stdout": "", "stderr": str(e)}
 
-    def _build_test_command(self, pkg_name: str, tool_name: str, args_json: str) -> str:
-        """Build a shell command to test the MCP tool."""
-        # Escape for shell safety
-        pkg_safe = pkg_name.replace('"', '\\"')
-        tool_safe = tool_name.replace('"', '\\"')
-        args_safe = args_json.replace('"', '\\"')
+    @staticmethod
+    def _get_test_script() -> str:
+        """Return the Node.js test runner script content.
 
-        script = (
-            'node -e "'
-            'const{spawn}=require(\\"child_process\\");'
-            f'const p=spawn(\\"npx\\",[\\"-y\\",\\"{pkg_safe}\\"]);'
-            'let o=\\"\\";let e=\\"\\";'
-            'p.stdout.on(\\"data\\",d=>o+=d);'
-            'p.stderr.on(\\"data\\",d=>e+=d);'
-            f'p.on(\\"close\\",c=>{{console.log(JSON.stringify({{tool:\\"{tool_safe}\\",exit:c,stdout:o,stderr:e}}));'
-            'process.exit(c)});'
-            'setTimeout(()=>{p.kill();process.exit(1)},8000);'
-            f'const msg=JSON.stringify({{jsonrpc:\\"2.0\\",id:1,method:\\"tools/call\\",params:{{name:\\"{tool_safe}\\",arguments:{args_safe}}}}});'
-            'p.stdin.write(msg+\\"\\\\n\\");'
-            'p.stdin.end();'
-            '"'
-        )
-        return script
+        The script reads config from test_config.json to avoid shell injection.
+        """
+        return '''
+const { spawn } = require("child_process");
+const fs = require("fs");
+const path = require("path");
+
+// Read config from JSON file (safe parameter passing)
+const configPath = path.join(__dirname, "test_config.json");
+const config = JSON.parse(fs.readFileSync(configPath, "utf8"));
+
+const pkgName = config.pkg_name;
+const toolName = config.tool_name;
+const args = config.arguments || {};
+
+const p = spawn("npx", ["-y", pkgName]);
+let stdout = "";
+let stderr = "";
+
+p.stdout.on("data", d => stdout += d);
+p.stderr.on("data", d => stderr += d);
+
+p.on("close", code => {
+    console.log(JSON.stringify({
+        tool: toolName,
+        exit: code,
+        stdout: stdout,
+        stderr: stderr
+    }));
+    process.exit(code);
+});
+
+setTimeout(() => { p.kill(); process.exit(1); }, 8000);
+
+const msg = JSON.stringify({
+    jsonrpc: "2.0",
+    id: 1,
+    method: "tools/call",
+    params: { name: toolName, arguments: args }
+});
+p.stdin.write(msg + "\\n");
+p.stdin.end();
+'''
 
     def cleanup(self) -> None:
         """Clean up workspace."""
