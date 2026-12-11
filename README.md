@@ -59,7 +59,19 @@ mcp-recruiter run \
   --job examples/job_description.yaml \  # JD 文件（可选，不提供则交互创建）
   --query "filesystem search" \           # 搜索关键词
   --config config.yaml \                  # 配置文件
-  --skip-test                             # 跳过沙盒测试
+  --skip-test \                           # 跳过沙盒测试
+  --verbose                               # 显示详细日志
+```
+
+### 环境变量配置
+
+敏感信息可通过环境变量配置（优先级高于配置文件）：
+
+```bash
+export GITHUB_TOKEN="ghp_xxx"        # GitHub API 令牌
+export OPENAI_API_KEY="sk-xxx"       # OpenAI API 密钥（--smart 模式需要）
+export OPENAI_MODEL="gpt-4"          # 模型名称（可选）
+export OPENAI_BASE_URL="https://..." # API 基础 URL（可选）
 ```
 
 ### 编写 JD（职位描述）
@@ -207,6 +219,26 @@ class AgentHandler(CandidateTypeHandler):
 | 模板 | Jinja2 |
 | 持久化 | JSON (内建) / SQLite (可选) |
 | 测试 | pytest |
+
+## 开发
+
+```bash
+# 安装开发依赖
+pip install -e ".[dev]"
+
+# 运行测试
+pytest
+
+# 代码检查
+ruff check src/ tests/
+```
+
+## 特性
+
+- **离线 HTML 报告**: 生成的 HTML 报告内联 Chart.js，无需网络即可查看
+- **结构化日志**: 使用 `--verbose` 查看详细运行日志
+- **原子写入**: JSON 数据文件采用原子写入，防止数据损坏
+- **安全沙盒**: 测试用例通过临时文件执行，避免命令注入风险
 
 ## License
 
