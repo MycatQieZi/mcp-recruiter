@@ -11,7 +11,10 @@ from ..core.models import PipelineReport, ScoreCard
 
 
 def render_html(report: PipelineReport, output_path: str) -> str:
-    """Generate a self-contained HTML report and write to output_path."""
+    """Generate a self-contained HTML report and write to output_path.
+
+    Chart.js is inlined for offline viewing.
+    """
     template_dir = Path(__file__).parent / "templates"
     env = Environment(loader=FileSystemLoader(str(template_dir)))
     template = env.get_template("report.html.j2")
@@ -19,9 +22,14 @@ def render_html(report: PipelineReport, output_path: str) -> str:
     # Prepare data for Chart.js
     chart_data = _prepare_chart_data(report.score_cards)
 
+    # Load Chart.js for inline embedding
+    chart_js_path = template_dir / "chart.umd.min.js"
+    chart_js_content = chart_js_path.read_text(encoding="utf-8") if chart_js_path.exists() else ""
+
     html = template.render(
         report=report,
         chart_data_json=json.dumps(chart_data, ensure_ascii=False),
+        chart_js_content=chart_js_content,
     )
 
     Path(output_path).write_text(html, encoding="utf-8")
