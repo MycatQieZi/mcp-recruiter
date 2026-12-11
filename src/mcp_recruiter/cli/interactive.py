@@ -217,7 +217,8 @@ def _smart_create_job(output_path: str | None = None) -> tuple[str, dict]:
     console.print(f"[green]已保存到: {out.resolve()}[/green]")
 
     # Return primary search query (use first capability keywords)
-    primary_query = " ".join(job.required_capabilities[:5]) if job.required_capabilities else "mcp server"
+    caps = job.required_capabilities[:5]
+    primary_query = " ".join(caps) if caps else "mcp server"
     return str(out.resolve()), {"search_query": primary_query}
 
 

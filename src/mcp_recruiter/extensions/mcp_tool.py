@@ -20,7 +20,9 @@ class MCPToolHandler(CandidateTypeHandler):
     def detect(self, raw_metadata: dict) -> bool:
         return raw_metadata.get("type") in ("mcp_tool", "mcp")
 
-    def build_resume_from_candidate(self, candidate: RawCandidate, details: dict | None = None) -> Resume:
+    def build_resume_from_candidate(
+        self, candidate: RawCandidate, details: dict | None = None,
+    ) -> Resume:
         return build_mcp_resume(candidate, details)
 
     def score_capabilities(self, resume: Resume, job: JobDescription) -> float:

@@ -245,7 +245,8 @@ class GitHubSource(AbstractRegistrySource):
                 readme_content = readme_data.get("content", "")
                 import base64
                 try:
-                    details["readme"] = base64.b64decode(readme_content).decode("utf-8", errors="replace")
+                    decoded = base64.b64decode(readme_content)
+                    details["readme"] = decoded.decode("utf-8", errors="replace")
                 except Exception:
                     details["readme"] = ""
 
@@ -264,7 +265,8 @@ class GitHubSource(AbstractRegistrySource):
                 if "last" in link_header:
                     try:
                         # Parse GitHub's pagination Link header
-                        last_part = link_header.split("rel=\"last\"")[0].split("<")[-1].rstrip(">; ")
+                        parts = link_header.split("rel=\"last\"")[0]
+                        last_part = parts.split("<")[-1].rstrip(">; ")
                         if "page=" in last_part:
                             details["contributors_count"] = int(last_part.split("page=")[-1])
                     except (ValueError, IndexError):

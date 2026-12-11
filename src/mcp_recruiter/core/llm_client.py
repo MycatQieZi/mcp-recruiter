@@ -93,7 +93,9 @@ class LLMClient:
         if not self.available:
             return self._fallback_queries(title, required_capabilities)
 
-        cap_text = ", ".join(required_capabilities) if required_capabilities else "general MCP tools"
+        cap_text = (
+            ", ".join(required_capabilities) if required_capabilities else "general MCP tools"
+        )
         pref_text = ", ".join(preferred_capabilities) if preferred_capabilities else ""
 
         prompt = f"""You are a technical recruiter searching for open-source solutions.

@@ -122,7 +122,8 @@ class PyPISource(AbstractRegistrySource):
         last_updated = None
         if release_date:
             try:
-                last_updated = datetime.fromisoformat(release_date.replace("Z", "+00:00")).replace(tzinfo=None)
+                normalized = release_date.replace("Z", "+00:00")
+                last_updated = datetime.fromisoformat(normalized).replace(tzinfo=None)
             except (ValueError, TypeError):
                 pass
 

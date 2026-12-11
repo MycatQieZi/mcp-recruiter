@@ -33,7 +33,9 @@ class CandidateTypeHandler(ABC):
         ...
 
     @abstractmethod
-    def build_resume_from_candidate(self, candidate: RawCandidate, details: dict | None = None) -> Resume:
+    def build_resume_from_candidate(
+        self, candidate: RawCandidate, details: dict | None = None,
+    ) -> Resume:
         """Generate a standardized resume from a raw candidate."""
         ...
 
@@ -100,7 +102,9 @@ class GenericOSSHandler(CandidateTypeHandler):
                 dependents=details.get("dependents", 0),
                 downloads_weekly=details.get("downloads_weekly", 0),
                 documentation_score=doc_score,
-                has_examples=bool(re.search(r'example|usage|quickstart', details.get("readme", ""), re.I)),
+                has_examples=bool(re.search(
+                    r'example|usage|quickstart', details.get("readme", ""), re.I,
+                )),
             ),
             source_url=candidate.url,
             source=candidate.source.value,
@@ -129,7 +133,8 @@ class GenericOSSHandler(CandidateTypeHandler):
         for cap in job.preferred_capabilities:
             if cap.lower() in combined:
                 pref_matches += 1
-        pref_bonus = (pref_matches / max(len(job.preferred_capabilities), 1)) * 0.2 if job.preferred_capabilities else 0
+        n_pref = len(job.preferred_capabilities)
+        pref_bonus = (pref_matches / max(n_pref, 1)) * 0.2 if job.preferred_capabilities else 0
 
         return min(required_score * 0.7 + pref_bonus + 0.1, 1.0)
 
@@ -152,7 +157,8 @@ class GenericOSSHandler(CandidateTypeHandler):
         for pattern in patterns:
             for match in re.finditer(pattern, text, re.IGNORECASE):
                 name = match.group(1).strip()[:50]
-                if name and name.lower() not in {"installation", "usage", "getting started", "license", "contributing"}:
+                skip = {"installation", "usage", "getting started", "license", "contributing"}
+                if name and name.lower() not in skip:
                     if name not in found_names:
                         found_names.add(name)
                         tools.append(ToolSignature(name=name))

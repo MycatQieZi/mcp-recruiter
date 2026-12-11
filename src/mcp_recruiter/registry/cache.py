@@ -27,7 +27,10 @@ class RegistryCache:
 
     def set(self, source: str, query: str, results: list[dict], ttl: int = 3600) -> None:
         key = self._make_key(source, query)
-        data = {"source": source, "query": query, "cached_at": time.time(), "ttl": ttl, "results": results}
+        data = {
+            "source": source, "query": query, "cached_at": time.time(),
+            "ttl": ttl, "results": results,
+        }
         (self.cache_dir / f"{key}.json").write_text(
             json.dumps(data, indent=2, default=str, ensure_ascii=False), encoding="utf-8"
         )

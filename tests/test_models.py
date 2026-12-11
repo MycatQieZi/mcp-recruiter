@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-import pytest
-
+from mcp_recruiter.core.enums import ScoringPreset
 from mcp_recruiter.core.models import (
     HardRequirements,
     HealthMetrics,
@@ -11,7 +10,6 @@ from mcp_recruiter.core.models import (
     Resume,
     ScoreWeights,
 )
-from mcp_recruiter.core.enums import ScoringPreset
 
 
 class TestScoreWeights:

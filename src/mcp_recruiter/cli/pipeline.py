@@ -78,9 +78,14 @@ def _extract_search_query_from_yaml(job_file: str) -> str:
 @app.command()
 def create_job(
     output: str | None = typer.Option(None, "--output", "-o", help="Output YAML file path"),
-    smart: bool = typer.Option(False, "--smart", help="Use LLM to intelligently generate job description"),
+    smart: bool = typer.Option(
+        False, "--smart", help="Use LLM to intelligently generate job description",
+    ),
 ):
-    """交互式创建招聘职位: 通过 TUI 问答式生成 job_description.yaml, 或使用 --smart 由 AI 智能生成."""
+    """交互式创建招聘职位: 通过 TUI 问答式生成 job_description.yaml.
+
+    或使用 --smart 由 AI 智能生成.
+    """
     path, meta = interactive_create_job(output_path=output, use_smart=smart)
     if not path:
         return
@@ -91,11 +96,17 @@ def create_job(
 
 @app.command()
 def run(
-    job_file: str | None = typer.Option(None, "--job", "-j", help="Job description YAML file path (leave empty for interactive creation)"),
+    job_file: str | None = typer.Option(
+        None, "--job", "-j",
+        help="Job description YAML file path (leave empty for interactive creation)",
+    ),
     config_file: str | None = typer.Option(None, "--config", "-c", help="Config file path"),
     skip_test: bool = typer.Option(False, "--skip-test", help="Skip sandbox testing stage"),
     search_query: str = typer.Option("", "--query", "-q", help="Additional search query terms"),
-    smart: bool = typer.Option(False, "--smart", help="Use LLM to intelligently generate JD and expand search queries"),
+    smart: bool = typer.Option(
+        False, "--smart",
+        help="Use LLM to intelligently generate JD and expand search queries",
+    ),
     verbose: bool = typer.Option(False, "--verbose", "-v", help="Enable verbose logging output"),
 ):
     """Run the full hiring pipeline (Sea -> Screen -> Written -> Interview).
@@ -131,7 +142,9 @@ async def _run_search_phase(expander, aggregator, job, search_query):
 
     # If multi-variant search returned few results, fall back to basic search
     if len(candidates) < 5:
-        console.print("[yellow]Multi-variant search returned few results, trying basic search...[/yellow]")
+        console.print(
+            "[yellow]Multi-variant search returned few results, trying basic search...[/yellow]"
+        )
         basic_candidates = await aggregator.search(search_query)
         seen_ids = {c.identifier for c in candidates}
         for c in basic_candidates:
@@ -163,7 +176,8 @@ def _run_pipeline(
     if not search_query:
         search_query = _extract_search_query_from_yaml(job_file)
     if not search_query:
-        search_query = " ".join(job.required_capabilities[:3] if job.required_capabilities else ["mcp server"])
+        caps = job.required_capabilities[:3]
+        search_query = " ".join(caps) if caps else "mcp server"
     console.print()
 
     # ── Stage 1: Sea Selection ──
@@ -196,7 +210,9 @@ def _run_pipeline(
     search_variants, candidates = asyncio.run(
         _run_search_phase(expander, aggregator, job, search_query)
     )
-    console.print(f"[dim]Generated {len(search_variants)} search query variants across multiple sources[/dim]")
+    n_variants = len(search_variants)
+    msg = f"[dim]Generated {n_variants} search query variants across multiple sources[/dim]"
+    console.print(msg)
 
     console.print(f"[green]Found {len(candidates)} candidates from registries[/green]")
 
@@ -304,7 +320,9 @@ def _run_pipeline(
             console.print("[yellow]No test scenarios defined. Skipping written test.[/yellow]")
             test_results_map = {}
         else:
-            console.print(f"Testing {len(shortlisted_resumes)} candidates against {len(test_scenarios)} scenarios...")
+            n_cands = len(shortlisted_resumes)
+            n_scenarios = len(test_scenarios)
+            console.print(f"Testing {n_cands} candidates against {n_scenarios} scenarios...")
             test_results_map = runner.run_all(shortlisted_resumes, test_scenarios)
 
             # Display test summary
@@ -326,7 +344,8 @@ def _run_pipeline(
                         f"{avg_quality:.2f}"
                     )
                 else:
-                    test_table.add_row(r.display_name, "[dim]N/A[/dim]", "[dim]N/A[/dim]", "[dim]N/A[/dim]")
+                    na = "[dim]N/A[/dim]"
+                    test_table.add_row(r.display_name, na, na, na)
             console.print(test_table)
 
             runner.cleanup()

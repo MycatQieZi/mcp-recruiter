@@ -51,7 +51,9 @@ def factor_contributors(resume: Resume, _job: JobDescription, _tests: list[TestR
     return float(resume.health.contributor_count)
 
 
-def factor_ecosystem_adoption(resume: Resume, _job: JobDescription, _tests: list[TestResult]) -> float:
+def factor_ecosystem_adoption(
+    resume: Resume, _job: JobDescription, _tests: list[TestResult],
+) -> float:
     return float(resume.ecosystem.dependents)
 
 

@@ -5,8 +5,6 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from uuid import uuid4
 
-import pytest
-
 from mcp_recruiter.core.models import HardRequirements, HealthMetrics, Resume, ToolSignature
 from mcp_recruiter.screening.hard_filter import apply_hard_filters
 

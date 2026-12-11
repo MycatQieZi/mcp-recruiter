@@ -77,7 +77,7 @@ class JobDescriptionGenerator:
         # Build JobDescription
         return JobDescription(
             title=raw.get("title", "Technical Solution"),
-            problem_statement=raw.get("problem_statement", user_description="" if not locals().get("user_description") else ""),
+            problem_statement=raw.get("problem_statement", ""),
             required_capabilities=raw.get("required_capabilities", []),
             preferred_capabilities=raw.get("preferred_capabilities", []),
             hard_requirements=hard_req,
@@ -94,8 +94,10 @@ class JobDescriptionGenerator:
         """Generate YAML content from a JobDescription and search queries."""
         from datetime import datetime
 
-        caps_yaml = "\n".join(f'  - "{c}"' for c in job.required_capabilities) if job.required_capabilities else "  []"
-        pref_yaml = "\n".join(f'  - "{c}"' for c in job.preferred_capabilities) if job.preferred_capabilities else "  []"
+        caps = job.required_capabilities
+        pref = job.preferred_capabilities
+        caps_yaml = "\n".join(f'  - "{c}"' for c in caps) if caps else "  []"
+        pref_yaml = "\n".join(f'  - "{c}"' for c in pref) if pref else "  []"
 
         hard_lines = []
         hr = job.hard_requirements

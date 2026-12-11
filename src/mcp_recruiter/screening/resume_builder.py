@@ -78,7 +78,9 @@ def _build_mcp_resume(candidate: RawCandidate, details: dict | None = None) -> R
             dependents=details.get("dependents", 0),
             downloads_weekly=details.get("downloads_weekly", 0),
             documentation_score=_score_docs(details.get("readme", ""), candidate.description),
-            has_examples=bool(re.search(r'example|usage|quickstart', details.get("readme", ""), re.I)),
+            has_examples=bool(re.search(
+                r'example|usage|quickstart', details.get("readme", ""), re.I,
+            )),
         ),
         source_url=candidate.url,
         source=candidate.source.value,
@@ -108,7 +110,8 @@ def _extract_tools(description: str, readme: str) -> list[ToolSignature]:
             if len(match.groups()) >= 1:
                 name = match.group(1).strip()
                 desc = match.group(2).strip() if len(match.groups()) >= 2 else ""
-                if name and name.lower() not in {"tools", "resources", "tool", "resource", "introduction", "overview"}:
+                skip = {"tools", "resources", "tool", "resource", "introduction", "overview"}
+                if name and name.lower() not in skip:
                     if name not in found_names:
                         found_names.add(name)
                         tools.append(ToolSignature(name=name, description=desc))
@@ -171,9 +174,12 @@ def _score_docs(readme: str, description: str) -> float:
         score += 0.1
 
     # Quality indicators
-    has_install = any(kw in text.lower() for kw in ["install", "npm install", "pip install", "npx"])
-    has_config = any(kw in text.lower() for kw in ["configuration", "config", "setup", "environment variables"])
-    has_usage = any(kw in text.lower() for kw in ["usage", "example", "quickstart", "getting started"])
+    install_kws = ["install", "npm install", "pip install", "npx"]
+    has_install = any(kw in text.lower() for kw in install_kws)
+    config_kws = ["configuration", "config", "setup", "environment variables"]
+    has_config = any(kw in text.lower() for kw in config_kws)
+    usage_kws = ["usage", "example", "quickstart", "getting started"]
+    has_usage = any(kw in text.lower() for kw in usage_kws)
     has_api = any(kw in text.lower() for kw in ["api", "endpoint", "tool"])
 
     if has_install:

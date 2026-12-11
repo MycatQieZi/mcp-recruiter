@@ -112,7 +112,9 @@ class RegistryAggregator:
             try:
                 return await source.search(query, limit=limit_per_source)
             except Exception as e:
-                logger.warning("Source %s query '%s...' failed: %s", source_type.value, query[:40], e)
+                logger.warning(
+                    "Source %s query '%s...' failed: %s", source_type.value, query[:40], e,
+                )
                 return []
 
         # Group variants by source type and create tasks

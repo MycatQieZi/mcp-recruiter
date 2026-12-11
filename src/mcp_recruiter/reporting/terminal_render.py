@@ -63,7 +63,13 @@ def _render_ranking_table(console: Console, cards: list[ScoreCard]) -> None:
     table.add_column("风险")
 
     for card in cards:
-        score_color = "green" if card.composite_score >= 80 else ("yellow" if card.composite_score >= 50 else "red")
+        score = card.composite_score
+        if score >= 80:
+            score_color = "green"
+        elif score >= 50:
+            score_color = "yellow"
+        else:
+            score_color = "red"
         strengths = ", ".join(card.strengths[:2]) if card.strengths else "-"
         weaknesses = ", ".join(card.weaknesses[:2]) if card.weaknesses else "-"
 

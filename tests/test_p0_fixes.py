@@ -7,9 +7,6 @@ Run with: pytest tests/test_p0_fixes.py
 from __future__ import annotations
 
 import ast
-import importlib
-import textwrap
-
 
 # ── P0-1: sandbox/manager.py must import json at module top ──────────
 
@@ -48,13 +45,6 @@ class TestP0_1_JsonImport:
         """There should be no `import json` after the last function definition."""
         src = open("src/mcp_recruiter/sandbox/manager.py").read()
         lines = src.splitlines()
-
-        # Find last non-empty, non-comment line
-        last_code_line = 0
-        for i, line in enumerate(lines, 1):
-            stripped = line.strip()
-            if stripped and not stripped.startswith("#"):
-                last_code_line = i
 
         # Check: no `import json` in the last 5 lines
         tail = "\n".join(lines[-5:])

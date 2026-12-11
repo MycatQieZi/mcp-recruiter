@@ -13,7 +13,8 @@ PRESETS: dict[ScoringPreset, ScoreWeights] = {
         capability=0.20, health=0.15, ecosystem=0.15, test=0.50, preset=ScoringPreset.PERF_FIRST,
     ),
     ScoringPreset.COMMUNITY_FIRST: ScoreWeights(
-        capability=0.20, health=0.30, ecosystem=0.30, test=0.20, preset=ScoringPreset.COMMUNITY_FIRST,
+        capability=0.20, health=0.30, ecosystem=0.30, test=0.20,
+        preset=ScoringPreset.COMMUNITY_FIRST,
     ),
     ScoringPreset.QUICK_SCAN: ScoreWeights(
         capability=0.60, health=0.10, ecosystem=0.20, test=0.10, preset=ScoringPreset.QUICK_SCAN,

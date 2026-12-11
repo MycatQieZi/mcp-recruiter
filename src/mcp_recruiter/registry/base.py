@@ -7,14 +7,14 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
-from ..core.enums import RegistrySource
+from ..core.enums import RegistrySource as RegistrySourceEnum
 
 
 @dataclass
 class RawCandidate:
     """Raw metadata for a candidate discovered from a registry."""
 
-    source: RegistrySource
+    source: RegistrySourceEnum
     identifier: str  # unique within source (repo full_name, package name, etc.)
     name: str
     description: str = ""

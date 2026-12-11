@@ -79,7 +79,6 @@ def _infer_transports(resume: Resume) -> set[TransportType]:
     # Check raw_metadata for transport hints
     meta = resume.raw_metadata
     description_lower = resume.description.lower()
-    readme_lower = ""  # Not available at filter level
 
     # Keywords indicating transport support
     if "sse" in description_lower or "server-sent events" in description_lower:

@@ -1,9 +1,9 @@
 from __future__ import annotations
 
-from enum import Enum
+from enum import StrEnum
 
 
-class Stage(str, Enum):
+class Stage(StrEnum):
     """Pipeline stages matching the hiring metaphor."""
 
     SEA = "sea"  # 海选: market scan
@@ -13,7 +13,7 @@ class Stage(str, Enum):
     COMPLETE = "complete"
 
 
-class CandidateType(str, Enum):
+class CandidateType(StrEnum):
     """Types of technical solutions that can be evaluated."""
 
     MCP_TOOL = "mcp_tool"
@@ -22,7 +22,7 @@ class CandidateType(str, Enum):
     SKILL = "skill"  # future
 
 
-class TransportType(str, Enum):
+class TransportType(StrEnum):
     """MCP transport types."""
 
     STDIO = "stdio"
@@ -30,7 +30,7 @@ class TransportType(str, Enum):
     STREAMABLE_HTTP = "streamable_http"
 
 
-class RegistrySource(str, Enum):
+class RegistrySource(StrEnum):
     """Data sources for candidate discovery."""
 
     GITHUB = "github"
@@ -41,7 +41,7 @@ class RegistrySource(str, Enum):
     PYPI = "pypi"
 
 
-class ExpectedBehavior(str, Enum):
+class ExpectedBehavior(StrEnum):
     """How to validate test case outputs."""
 
     EXACT_MATCH = "exact_match"
@@ -50,7 +50,7 @@ class ExpectedBehavior(str, Enum):
     NO_ERROR = "no_error"
 
 
-class ScoringPreset(str, Enum):
+class ScoringPreset(StrEnum):
     """Pre-configured scoring weight profiles."""
 
     BALANCED = "balanced"

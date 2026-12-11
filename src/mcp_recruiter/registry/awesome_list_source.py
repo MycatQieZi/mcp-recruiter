@@ -85,7 +85,8 @@ class AwesomeListSource(AbstractRegistrySource):
                             data = resp.json()
                             content = data.get("content", "")
                             try:
-                                details["readme"] = base64.b64decode(content).decode("utf-8", errors="replace")
+                                decoded = base64.b64decode(content)
+                                details["readme"] = decoded.decode("utf-8", errors="replace")
                             except Exception:
                                 pass
                     except httpx.HTTPError:

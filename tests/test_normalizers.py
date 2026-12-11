@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import pytest
-
 from mcp_recruiter.scoring.normalizers import (
     capped_normalize,
     log_normalize,
