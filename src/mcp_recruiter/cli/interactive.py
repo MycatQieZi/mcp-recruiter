@@ -226,40 +226,80 @@ def _manual_create_job(output_path: str | None = None) -> tuple[str, dict]:
     console.print()
     console.rule("[bold green]创建招聘职位 — 交互式引导[/bold green]")
     console.print(
-        "[dim]按提示逐步填写需求，最终生成标准 job_description.yaml[/dim]"
+        "[dim]按提示逐步填写需求，每步可输入 'b' 返回上一步[/dim]"
     )
     console.print()
 
-    # Step 1: Title
-    title = _ask_title()
+    # Step data store
+    data: dict = {
+        "title": "MCP 工具招聘",
+        "problem": "需要一个能够提供工具调用能力的 MCP 服务器",
+        "required_caps": [],
+        "preferred_caps": [],
+        "hard_req": {},
+        "top_n": 5,
+        "preset_name": "balanced",
+        "search_query": "mcp server",
+    }
+
+    steps = [
+        ("title", "1. 职位名称"),
+        ("problem", "2. 需求描述"),
+        ("required_caps", "3. 必需能力"),
+        ("preferred_caps", "3b. 加分能力"),
+        ("hard_req", "4. 硬性条件"),
+        ("top_n", "5. 候选人数"),
+        ("preset_name", "6. 评分策略"),
+        ("search_query", "7. 搜索关键词"),
+    ]
+
+    step_idx = 0
+    while step_idx < len(steps):
+        key, label = steps[step_idx]
+
+        if key == "title":
+            data["title"] = _ask_title()
+        elif key == "problem":
+            data["problem"] = _ask_problem_statement()
+        elif key == "required_caps":
+            data["required_caps"] = _ask_capabilities(
+                "必需能力", "例: file, search, filesystem, database (英文)",
+            )
+        elif key == "preferred_caps":
+            data["preferred_caps"] = _ask_capabilities(
+                "加分能力（可跳过）", "例: write, directory, wildcard",
+            )
+        elif key == "hard_req":
+            data["hard_req"] = _ask_hard_requirements()
+        elif key == "top_n":
+            data["top_n"] = _ask_top_n()
+        elif key == "preset_name":
+            data["preset_name"] = _ask_scoring_preset()
+        elif key == "search_query":
+            data["search_query"] = _ask_search_query()
+
+        step_idx += 1
+
+        # Offer back navigation if not first step
+        if step_idx < len(steps) and step_idx > 0:
+            go_back = Prompt.ask(
+                "  [dim]输入 b 返回上一步，或按 Enter 继续[/dim]",
+                default="",
+            )
+            if go_back.strip().lower() == "b":
+                step_idx = max(0, step_idx - 2)  # -2 because we already incremented
+                console.print("[yellow]← 返回上一步[/yellow]")
+
+    # Use collected data
+    title = data["title"]
+    problem = data["problem"]
+    required_caps = data["required_caps"]
+    preferred_caps = data["preferred_caps"]
+    hard_req = data["hard_req"]
+    top_n = data["top_n"]
+    preset_name = data["preset_name"]
+    search_query = data["search_query"]
     safe_name = title.lower().replace(" ", "_").replace("/", "_")[:40]
-
-    # Step 2: Problem statement
-    problem = _ask_problem_statement()
-
-    # Step 3: Required capabilities
-    required_caps = _ask_capabilities(
-        "必需能力",
-        "例: file, search, filesystem, database (英文)",
-    )
-
-    # Step 3b: Preferred capabilities
-    preferred_caps = _ask_capabilities(
-        "加分能力（可跳过）",
-        "例: write, directory, wildcard",
-    )
-
-    # Step 4: Hard requirements
-    hard_req = _ask_hard_requirements()
-
-    # Step 5: Top N
-    top_n = _ask_top_n()
-
-    # Step 6: Scoring preset
-    preset_name = _ask_scoring_preset()
-
-    # Step 7: Search query
-    search_query = _ask_search_query()
 
     # Step 8: Output path
     if not output_path:

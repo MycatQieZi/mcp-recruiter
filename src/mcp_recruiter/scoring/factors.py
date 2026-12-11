@@ -135,7 +135,6 @@ def compute_health_score(resume: Resume) -> float:
 
 def compute_ecosystem_score(resume: Resume) -> float:
     """Compute ecosystem dimension score (0-1) from individual factors."""
-    eco = resume.ecosystem
     factors: list[tuple[float, float]] = [
         (_log_normalize(factor_ecosystem_adoption(resume, _noop_job(), []), 500), 0.5),
         (factor_documentation(resume, _noop_job(), []), 0.3),

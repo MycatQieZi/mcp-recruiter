@@ -1,8 +1,10 @@
 """CLI entry point — build with Typer + Rich."""
 import asyncio
+import sys
 from datetime import datetime
 from pathlib import Path
 
+import pydantic
 import typer
 import yaml
 from rich.console import Console
@@ -48,22 +50,51 @@ console = Console()
 
 
 def _load_job(job_file: str) -> JobDescription:
-    """Load a job description from a YAML file."""
-    data = yaml.safe_load(Path(job_file).read_text(encoding="utf-8"))
-    hard = HardRequirements(**data.get("hard_requirements", {}))
-    weights = ScoreWeights(**data.get("scoring_weights", {}))
-    scenarios_raw = data.get("test_scenarios", [])
-    scenarios = [TestScenario(**s) for s in scenarios_raw] if scenarios_raw else []
-    return JobDescription(
-        title=data.get("title", "Untitled Job"),
-        problem_statement=data.get("problem_statement", ""),
-        required_capabilities=data.get("required_capabilities", []),
-        preferred_capabilities=data.get("preferred_capabilities", []),
-        hard_requirements=hard,
-        test_scenarios=scenarios,
-        scoring_weights=weights,
-        top_n_candidates=data.get("top_n_candidates", 5),
-    )
+    """Load a job description from a YAML file with validation."""
+    path = Path(job_file)
+    if not path.exists():
+        console.print(f"[red]Error: Job file not found: {job_file}[/red]")
+        sys.exit(1)
+
+    try:
+        raw_text = path.read_text(encoding="utf-8")
+        data = yaml.safe_load(raw_text)
+    except yaml.YAMLError as exc:
+        line_info = ""
+        if hasattr(exc, "problem_mark") and exc.problem_mark is not None:
+            line_info = f" (line {exc.problem_mark.line + 1}, column {exc.problem_mark.column + 1})"
+        console.print(f"[red]Error: Invalid YAML in {job_file}{line_info}[/red]")
+        if exc.problem:
+            console.print(f"[red]  {exc.problem}[/red]")
+        sys.exit(1)
+
+    if not isinstance(data, dict):
+        msg = f"Expected a YAML mapping in {job_file}, got {type(data).__name__}"
+        console.print(f"[red]Error: {msg}[/red]")
+        sys.exit(1)
+
+    try:
+        hard = HardRequirements.model_validate(data.get("hard_requirements", {}))
+        weights = ScoreWeights.model_validate(data.get("scoring_weights", {}))
+        scenarios_raw = data.get("test_scenarios", [])
+        scenarios = [TestScenario.model_validate(s) for s in scenarios_raw] if scenarios_raw else []
+
+        return JobDescription.model_validate({
+            "title": data.get("title", "Untitled Job"),
+            "problem_statement": data.get("problem_statement", ""),
+            "required_capabilities": data.get("required_capabilities", []),
+            "preferred_capabilities": data.get("preferred_capabilities", []),
+            "hard_requirements": hard,
+            "test_scenarios": scenarios,
+            "scoring_weights": weights,
+            "top_n_candidates": data.get("top_n_candidates", 5),
+        })
+    except pydantic.ValidationError as exc:
+        console.print(f"[red]Error: Invalid job description in {job_file}[/red]")
+        for error in exc.errors():
+            field_path = " -> ".join(str(loc) for loc in error["loc"])
+            console.print(f"  [yellow]{field_path}[/yellow]: {error['msg']}")
+        sys.exit(1)
 
 
 def _extract_search_query_from_yaml(job_file: str) -> str:
@@ -112,6 +143,9 @@ def run(
         help="Use LLM to intelligently generate JD and expand search queries",
     ),
     verbose: bool = typer.Option(False, "--verbose", "-v", help="Enable verbose logging output"),
+    dry_run: bool = typer.Option(
+        False, "--dry-run", help="Preview JD and search plan without executing",
+    ),
 ):
     """Run the full hiring pipeline (Sea -> Screen -> Written -> Interview).
 
@@ -133,7 +167,7 @@ def run(
         search_query = search_query or _meta.get("search_query", "")
         job_file = path
 
-    _run_pipeline(job_file, config_file, skip_test, search_query, use_smart=smart)
+    _run_pipeline(job_file, config_file, skip_test, search_query, use_smart=smart, dry_run=dry_run)
 
 
 async def _run_search_phase(expander, aggregator, job, search_query):
@@ -165,6 +199,7 @@ def _run_pipeline(
     skip_test: bool,
     search_query: str,
     use_smart: bool = False,
+    dry_run: bool = False,
 ):
     config = load_config(config_file)
     store = PipelineStore(config.data_dir)
@@ -182,7 +217,119 @@ def _run_pipeline(
     if not search_query:
         caps = job.required_capabilities[:3]
         search_query = " ".join(caps) if caps else "mcp server"
-    console.print()
+
+    # ── Dry-run: print plan and exit ──
+    if dry_run:
+        console.rule("[bold cyan]Dry Run — 招聘计划预览[/bold cyan]")
+        console.print()
+
+        # JD summary
+        jd_table = Table(title="职位描述 (Job Description)")
+        jd_table.add_column("字段", style="bold")
+        jd_table.add_column("值")
+        jd_table.add_row("职位", job.title)
+        jd_table.add_row("问题描述", job.problem_statement or "[dim]未提供[/dim]")
+        jd_table.add_row(
+            "必需技能",
+            ", ".join(job.required_capabilities) if job.required_capabilities else "[dim]无[/dim]",
+        )
+        jd_table.add_row(
+            "加分技能",
+            ", ".join(job.preferred_capabilities)
+            if job.preferred_capabilities
+            else "[dim]无[/dim]",
+        )
+        jd_table.add_row("Top N 候选人", str(job.top_n_candidates))
+        console.print(jd_table)
+        console.print()
+
+        # Hard requirements
+        hr = job.hard_requirements
+        hr_table = Table(title="硬性要求 (Hard Requirements)")
+        hr_table.add_column("条件", style="bold")
+        hr_table.add_column("值")
+        min_stars_val = str(hr.min_stars) if hr.min_stars is not None else "[dim]不限[/dim]"
+        hr_table.add_row("最低 Stars", min_stars_val)
+        days_val = (
+            str(hr.max_days_since_update)
+            if hr.max_days_since_update is not None
+            else "[dim]不限[/dim]"
+        )
+        hr_table.add_row("最近更新天数", days_val)
+        transports_val = (
+            ", ".join(t.value for t in hr.required_transports)
+            if hr.required_transports
+            else "[dim]不限[/dim]"
+        )
+        hr_table.add_row("必需传输协议", transports_val)
+        tools_val = (
+            str(hr.min_tool_count)
+            if hr.min_tool_count is not None
+            else "[dim]不限[/dim]"
+        )
+        hr_table.add_row("最低工具数", tools_val)
+        hr_table.add_row("需要 License", "是" if hr.require_license else "否")
+        console.print(hr_table)
+        console.print()
+
+        # Scoring weights
+        w = job.scoring_weights
+        preset_label = w.preset.value if w.preset else "自定义"
+        sw_table = Table(title=f"评分权重 (Preset: {preset_label})")
+        sw_table.add_column("维度", style="bold")
+        sw_table.add_column("权重", justify="right")
+        sw_table.add_row("能力 (capability)", f"{w.capability:.2f}")
+        sw_table.add_row("健康 (health)", f"{w.health:.2f}")
+        sw_table.add_row("生态 (ecosystem)", f"{w.ecosystem:.2f}")
+        sw_table.add_row("测试 (test)", f"{w.test:.2f}")
+        console.print(sw_table)
+        console.print()
+
+        # Search plan
+        search_table = Table(title="搜索计划 (Search Plan)")
+        search_table.add_column("配置项", style="bold")
+        search_table.add_column("值")
+        search_table.add_row("搜索关键词", search_query)
+        gh_status = "[green]enabled[/green]" if config.github_token else "[red]no token[/red]"
+        search_table.add_row("GitHub", gh_status)
+        web_status = (
+            "[green]enabled[/green]" if config.search_web_enabled else "[red]disabled[/red]"
+        )
+        search_table.add_row("Web Search", web_status)
+        awesome_status = (
+            "[green]enabled[/green]"
+            if config.search_awesome_enabled
+            else "[red]disabled[/red]"
+        )
+        search_table.add_row("Awesome Lists", awesome_status)
+        pypi_status = (
+            "[green]enabled[/green]" if config.search_pypi_enabled else "[red]disabled[/red]"
+        )
+        search_table.add_row("PyPI", pypi_status)
+        llm_status = (
+            "[green]enabled[/green]"
+            if config.search_use_llm_expansion
+            else "[red]disabled[/red]"
+        )
+        search_table.add_row("LLM 查询扩展", llm_status)
+        console.print(search_table)
+        console.print()
+
+        # Test scenarios
+        if job.test_scenarios:
+            ts_table = Table(title=f"测试场景 ({len(job.test_scenarios)} 个)")
+            ts_table.add_column("#", justify="right")
+            ts_table.add_column("名称")
+            ts_table.add_column("用例数", justify="right")
+            for i, ts in enumerate(job.test_scenarios, 1):
+                ts_table.add_row(str(i), ts.name, str(len(ts.test_cases)))
+            console.print(ts_table)
+        else:
+            console.print("[dim]未定义测试场景 — 将从 YAML 自动加载或跳过笔试[/dim]")
+
+        console.print()
+        console.print("[bold cyan]Dry run 完成，未执行任何搜索、筛选或文件写入。[/bold cyan]")
+        return
 
     # ── Stage 1: Sea Selection ──
     console.rule("[bold blue]1/4 海选 — 搜索候选方案[/bold blue]")

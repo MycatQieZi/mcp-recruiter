@@ -133,9 +133,12 @@ Given a job description, generate multiple diverse search queries that would fin
 candidate projects on GitHub, web search engines, PyPI, and awesome-lists.
 
 Generate queries across these DIMENSIONS:
-1. functional: keywords describing core functionality (e.g., "file system access", "database query")
-2. tech_stack: technology-specific terms (e.g., "python mcp server", "typescript stdio")
-3. scenario: use-case / application scenario terms (e.g., "browser automation tool", "api integration")
+1. functional: keywords describing core functionality
+   (e.g., "file system access", "database query")
+2. tech_stack: technology-specific terms
+   (e.g., "python mcp server", "typescript stdio")
+3. scenario: use-case / application scenario terms
+   (e.g., "browser automation tool", "api integration")
 
 For each dimension, generate queries targeting these SOURCES:
 - github_topic: GitHub topic/repo search query
@@ -148,7 +151,8 @@ PROBLEM STATEMENT: {problem_statement}
 REQUIRED CAPABILITIES: {cap_text}
 PREFERRED CAPABILITIES: {pref_text}
 
-Return a JSON object with a "queries" array. Each entry: {{"query_string": "...", "source_type": "...", "dimension": "..."}}.
+Return a JSON object with a "queries" array. Each entry:
+{{"query_string": "...", "source_type": "...", "dimension": "..."}}.
 Generate at least 8 diverse queries covering all dimension×source combinations that are relevant.
 Only include pypi source_type if the domain suggests Python relevance.
 """
@@ -225,11 +229,17 @@ Return a JSON object with these fields:
 - problem_statement: 1-2 sentences describing the problem to solve
 - required_capabilities: Array of 3-8 required capability keywords (use English, lowercase)
 - preferred_capabilities: Array of 2-5 bonus/nice-to-have keywords (English, lowercase)
-- hard_requirements: {{"min_stars": number|null, "max_days_since_update": number|null, "min_tool_count": number|null, "require_license": boolean}}
-- suggested_test_scenarios: Array of {{"name": "...", "description": "...", "test_cases": [{{"name": "...", "mcp_tool_name": "...", "expected_behavior": "no_error"}}]}}
-- suggested_search_queries: Array of 5-10 search query strings for finding candidates
+- hard_requirements: {{"min_stars": number|null,
+  "max_days_since_update": number|null,
+  "min_tool_count": number|null,
+  "require_license": boolean}}
+- suggested_test_scenarios: Array of {{"name": "...", "description": "...",
+  "test_cases": [{{"name": "...", "mcp_tool_name": "...",
+  "expected_behavior": "no_error"}}]}}
+- suggested_search_queries: Array of 5-10 search query strings
 
-Be practical and realistic with hard_requirements. For an MCP server, min_stars of 0-50 is reasonable.
+Be practical with hard_requirements.
+For an MCP server, min_stars of 0-50 is reasonable.
 For a popular library, 100-500 is reasonable. max_days_since_update should be 180-365.
 """
 
