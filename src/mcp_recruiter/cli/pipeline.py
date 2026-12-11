@@ -11,6 +11,7 @@ from rich.table import Table
 from ..core.config import load_config
 from ..core.enums import Stage
 from ..core.llm_client import LLMClient
+from ..core.logging_config import setup_logging
 from ..core.models import (
     HardRequirements,
     JobDescription,
@@ -95,12 +96,15 @@ def run(
     skip_test: bool = typer.Option(False, "--skip-test", help="Skip sandbox testing stage"),
     search_query: str = typer.Option("", "--query", "-q", help="Additional search query terms"),
     smart: bool = typer.Option(False, "--smart", help="Use LLM to intelligently generate JD and expand search queries"),
+    verbose: bool = typer.Option(False, "--verbose", "-v", help="Enable verbose logging output"),
 ):
     """Run the full hiring pipeline (Sea -> Screen -> Written -> Interview).
 
     If no --job is provided, launches interactive TUI to create one first.
     Use --smart for LLM-assisted JD generation and intelligent search.
     """
+    setup_logging(verbose=verbose)
+
     if not job_file:
         if smart:
             console.print("[bold yellow]未指定职位文件，启动 AI 智能创建向导...[/bold yellow]")

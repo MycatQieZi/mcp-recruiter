@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+from ..core.logging_config import get_logger
 from ..core.models import Resume, TestResult, TestScenario
 from .manager import SandboxManager
+
+logger = get_logger("sandbox.test_runner")
 
 
 class TestRunner:
@@ -31,8 +34,7 @@ class TestRunner:
                     if result:
                         candidate_results.append(result)
                 except Exception as e:
-                    # Log error but continue
-                    print(f"[error] Test failed for {resume.display_name}: {e}")
+                    logger.error("Test failed for %s: %s", resume.display_name, e)
 
             key = str(resume.candidate_id)
             results[key] = candidate_results

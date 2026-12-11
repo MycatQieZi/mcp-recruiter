@@ -7,6 +7,7 @@ from typing import Any
 
 from ..core.enums import RegistrySource as RS
 from ..core.llm_client import SearchQueryVariant
+from ..core.logging_config import get_logger
 from .awesome_list_source import AwesomeListSource
 from .base import RawCandidate, RegistrySource
 from .cache import RegistryCache
@@ -15,6 +16,8 @@ from .mcp_hub_source import MCPHubSource
 from .npm_source import NpmSource
 from .pypi_source import PyPISource
 from .web_search_source import WebSearchSource
+
+logger = get_logger("registry.aggregator")
 
 
 class RegistryAggregator:
@@ -63,7 +66,7 @@ class RegistryAggregator:
                 all_candidates.extend(results)
             except Exception as e:
                 # Log but continue with other sources
-                print(f"[warn] Source {source_type.value} failed: {e}")
+                logger.warning("Source %s failed: %s", source_type.value, e)
 
         # Deduplicate
         deduped = self._deduplicate(all_candidates)
@@ -109,7 +112,7 @@ class RegistryAggregator:
             try:
                 return await source.search(query, limit=limit_per_source)
             except Exception as e:
-                print(f"[warn] Source {source_type.value} query '{query[:40]}...' failed: {e}")
+                logger.warning("Source %s query '%s...' failed: %s", source_type.value, query[:40], e)
                 return []
 
         # Group variants by source type and create tasks
