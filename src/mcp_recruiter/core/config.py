@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import yaml
@@ -9,7 +10,10 @@ from .models import ScoreWeights
 
 
 class AppConfig(BaseModel):
-    """Global application configuration."""
+    """Global application configuration.
+
+    Configuration priority: CLI args > config file > environment variables > defaults.
+    """
 
     # Workspace
     workspace_dir: str = "./sandbox-workspace"
@@ -48,13 +52,35 @@ class AppConfig(BaseModel):
 
 
 def load_config(path: str | None = None) -> AppConfig:
-    """Load configuration from YAML file or return defaults."""
+    """Load configuration with priority: file > env vars > defaults.
+
+    Environment variables:
+        GITHUB_TOKEN -> github_token
+        OPENAI_API_KEY -> openai_api_key
+        OPENAI_MODEL -> openai_model
+        OPENAI_BASE_URL -> openai_base_url
+    """
+    data: dict = {}
+
+    # Load from file if provided
     if path:
         config_path = Path(path)
         if config_path.exists():
-            data = yaml.safe_load(config_path.read_text(encoding="utf-8"))
-            return AppConfig(**data)
-    return AppConfig()
+            data = yaml.safe_load(config_path.read_text(encoding="utf-8")) or {}
+
+    # Override with environment variables
+    env_mappings = {
+        "GITHUB_TOKEN": "github_token",
+        "OPENAI_API_KEY": "openai_api_key",
+        "OPENAI_MODEL": "openai_model",
+        "OPENAI_BASE_URL": "openai_base_url",
+    }
+    for env_key, config_key in env_mappings.items():
+        env_val = os.environ.get(env_key)
+        if env_val and config_key not in data:
+            data[config_key] = env_val
+
+    return AppConfig(**data)
 
 
 def create_default_config(path: str) -> AppConfig:
