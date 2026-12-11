@@ -3,14 +3,13 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime
 from typing import Any
-from urllib.parse import quote
 
 import httpx
 
 from ..core.enums import RegistrySource
-from .base import RawCandidate, RegistrySource as AbstractRegistrySource
+from .base import RawCandidate
+from .base import RegistrySource as AbstractRegistrySource
 
 
 class WebSearchSource(AbstractRegistrySource):

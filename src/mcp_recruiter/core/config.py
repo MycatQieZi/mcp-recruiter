@@ -1,12 +1,10 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Optional
-import yaml
 
+import yaml
 from pydantic import BaseModel, Field
 
-from .enums import ScoringPreset
 from .models import ScoreWeights
 
 
@@ -49,7 +47,7 @@ class AppConfig(BaseModel):
     verbose: bool = False
 
 
-def load_config(path: Optional[str] = None) -> AppConfig:
+def load_config(path: str | None = None) -> AppConfig:
     """Load configuration from YAML file or return defaults."""
     if path:
         config_path = Path(path)

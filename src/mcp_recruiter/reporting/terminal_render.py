@@ -2,14 +2,11 @@
 
 from __future__ import annotations
 
-from datetime import datetime
-
 from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
-from rich.text import Text
 
-from ..core.models import PipelineReport, ScoreCard, TestResult
+from ..core.models import PipelineReport, ScoreCard
 
 
 def render_report(report: PipelineReport) -> None:

@@ -3,10 +3,9 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime
 from uuid import uuid4
 
-from ..core.enums import CandidateType, TransportType
+from ..core.enums import CandidateType
 from ..core.models import (
     EcosystemMetrics,
     HealthMetrics,

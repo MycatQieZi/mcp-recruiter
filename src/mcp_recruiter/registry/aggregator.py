@@ -7,14 +7,14 @@ from typing import Any
 
 from ..core.enums import RegistrySource as RS
 from ..core.llm_client import SearchQueryVariant
+from .awesome_list_source import AwesomeListSource
 from .base import RawCandidate, RegistrySource
 from .cache import RegistryCache
 from .github_source import GitHubSource
 from .mcp_hub_source import MCPHubSource
 from .npm_source import NpmSource
-from .web_search_source import WebSearchSource
-from .awesome_list_source import AwesomeListSource
 from .pypi_source import PyPISource
+from .web_search_source import WebSearchSource
 
 
 class RegistryAggregator:
@@ -166,7 +166,14 @@ class RegistryAggregator:
 
     @staticmethod
     def _ttl_for_source(source_type: RS) -> int:
-        return {RS.GITHUB: 3600, RS.NPM: 21600, RS.MCP_HUB: 86400}[source_type]
+        return {
+            RS.GITHUB: 3600,
+            RS.NPM: 21600,
+            RS.MCP_HUB: 86400,
+            RS.PYPI: 21600,
+            RS.AWESOME: 86400,
+            RS.WEB_SEARCH: 43200,
+        }.get(source_type, 3600)
 
     @staticmethod
     def _serialize_candidate(c: RawCandidate) -> dict[str, Any]:

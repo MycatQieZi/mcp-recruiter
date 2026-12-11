@@ -2,19 +2,17 @@
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
-import tempfile
 import time
 from datetime import datetime
 from pathlib import Path
 from typing import Any
-from uuid import UUID
 
 from ..core.enums import ExpectedBehavior
 from ..core.models import Resume, TestResult, TestScenario
 from .capture import capture_test_output
-from .scenario_loader import TestScenario as ScenarioModel
 
 
 class SandboxManager:
@@ -171,4 +169,3 @@ class SandboxManager:
                 f.unlink()
 
 
-import json  # at top already, but needed in _build_test_command context

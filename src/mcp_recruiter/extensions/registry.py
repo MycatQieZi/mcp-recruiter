@@ -3,9 +3,8 @@
 from __future__ import annotations
 
 from ..core.enums import CandidateType
-from .base import CandidateTypeHandler
+from .base import CandidateTypeHandler, GenericOSSHandler
 from .mcp_tool import MCPToolHandler
-from .base import GenericOSSHandler
 
 
 class ExtensionRegistry:

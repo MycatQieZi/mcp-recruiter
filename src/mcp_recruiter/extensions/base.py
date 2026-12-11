@@ -14,7 +14,6 @@ from ..core.models import (
     HealthMetrics,
     JobDescription,
     Resume,
-    TestResult,
     ToolSignature,
 )
 from ..registry.base import RawCandidate

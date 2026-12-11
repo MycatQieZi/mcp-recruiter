@@ -1,14 +1,11 @@
 """CLI entry point — build with Typer + Rich."""
 import asyncio
-import sys
-import yaml
 from datetime import datetime
 from pathlib import Path
-from typing import Optional
 
 import typer
+import yaml
 from rich.console import Console
-from rich.progress import Progress, SpinnerColumn, TextColumn
 from rich.table import Table
 
 from ..core.config import load_config
@@ -25,15 +22,15 @@ from ..core.state import PipelineStateMachine
 from ..core.store import PipelineStore
 from ..registry.aggregator import RegistryAggregator
 from ..registry.query_expander import QueryExpander
+from ..reporting.html_render import render_html
+from ..reporting.terminal_render import render_report
+from ..sandbox.manager import SandboxManager
+from ..sandbox.scenario_loader import load_scenarios_from_yaml
+from ..sandbox.test_runner import TestRunner
+from ..scoring.engine import ScoringEngine
 from ..screening.hard_filter import apply_hard_filters
 from ..screening.resume_builder import build_resume
 from ..screening.soft_scorer import score_capability, score_ecosystem, score_health
-from ..sandbox.scenario_loader import load_scenarios_from_yaml
-from ..sandbox.manager import SandboxManager
-from ..sandbox.test_runner import TestRunner
-from ..scoring.engine import ScoringEngine
-from ..reporting.terminal_render import render_report
-from ..reporting.html_render import render_html
 from .interactive import interactive_create_job
 
 app = typer.Typer(
@@ -79,7 +76,7 @@ def _extract_search_query_from_yaml(job_file: str) -> str:
 
 @app.command()
 def create_job(
-    output: Optional[str] = typer.Option(None, "--output", "-o", help="Output YAML file path"),
+    output: str | None = typer.Option(None, "--output", "-o", help="Output YAML file path"),
     smart: bool = typer.Option(False, "--smart", help="Use LLM to intelligently generate job description"),
 ):
     """交互式创建招聘职位: 通过 TUI 问答式生成 job_description.yaml, 或使用 --smart 由 AI 智能生成."""
@@ -93,8 +90,8 @@ def create_job(
 
 @app.command()
 def run(
-    job_file: Optional[str] = typer.Option(None, "--job", "-j", help="Job description YAML file path (leave empty for interactive creation)"),
-    config_file: Optional[str] = typer.Option(None, "--config", "-c", help="Config file path"),
+    job_file: str | None = typer.Option(None, "--job", "-j", help="Job description YAML file path (leave empty for interactive creation)"),
+    config_file: str | None = typer.Option(None, "--config", "-c", help="Config file path"),
     skip_test: bool = typer.Option(False, "--skip-test", help="Skip sandbox testing stage"),
     search_query: str = typer.Option("", "--query", "-q", help="Additional search query terms"),
     smart: bool = typer.Option(False, "--smart", help="Use LLM to intelligently generate JD and expand search queries"),
@@ -120,9 +117,30 @@ def run(
     _run_pipeline(job_file, config_file, skip_test, search_query, use_smart=smart)
 
 
+async def _run_search_phase(expander, aggregator, job, search_query):
+    """Run all async search steps in a single event loop.
+
+    Returns (search_variants, candidates).
+    """
+    search_variants = await expander.expand(job)
+    candidates = await aggregator.search_with_variants(search_variants)
+
+    # If multi-variant search returned few results, fall back to basic search
+    if len(candidates) < 5:
+        console.print("[yellow]Multi-variant search returned few results, trying basic search...[/yellow]")
+        basic_candidates = await aggregator.search(search_query)
+        seen_ids = {c.identifier for c in candidates}
+        for c in basic_candidates:
+            if c.identifier not in seen_ids:
+                seen_ids.add(c.identifier)
+                candidates.append(c)
+
+    return search_variants, candidates
+
+
 def _run_pipeline(
     job_file: str,
-    config_file: Optional[str],
+    config_file: str | None,
     skip_test: bool,
     search_query: str,
     use_smart: bool = False,
@@ -170,22 +188,11 @@ def _run_pipeline(
     else:
         console.print("[dim]Using fallback search query expansion[/dim]")
 
-    search_variants = asyncio.run(expander.expand(job))
+    # Run all async search steps in a single event loop
+    search_variants, candidates = asyncio.run(
+        _run_search_phase(expander, aggregator, job, search_query)
+    )
     console.print(f"[dim]Generated {len(search_variants)} search query variants across multiple sources[/dim]")
-
-    # Execute multi-source, multi-query search
-    candidates = asyncio.run(aggregator.search_with_variants(search_variants))
-
-    # If multi-variant search returned few results, fall back to basic search
-    if len(candidates) < 5:
-        console.print("[yellow]Multi-variant search returned few results, trying basic search...[/yellow]")
-        basic_candidates = asyncio.run(aggregator.search(search_query))
-        # Merge and deduplicate
-        seen_ids = {c.identifier for c in candidates}
-        for c in basic_candidates:
-            if c.identifier not in seen_ids:
-                seen_ids.add(c.identifier)
-                candidates.append(c)
 
     console.print(f"[green]Found {len(candidates)} candidates from registries[/green]")
 
@@ -224,13 +231,23 @@ def _run_pipeline(
 
     console.print(f"[green]Hard filter: {len(passed_resumes)}/{len(resumes)} passed[/green]")
 
-    # Score and rank
+    # Score and rank — use weights from JD config (preset or custom)
+    weights = job.scoring_weights
+    if weights.preset:
+        console.print(f"[dim]评分策略: {weights.preset.value}[/dim]")
+    else:
+        console.print("[dim]评分策略: 自定义权重[/dim]")
+
     scored_cards = []
     for resume in passed_resumes:
         cap = score_capability(resume, job)
         health = score_health(resume.health)
         eco = score_ecosystem(resume.ecosystem)
-        composite = cap * 0.5 + health * 0.25 + eco * 0.25
+        composite = (
+            cap * weights.capability
+            + health * weights.health
+            + eco * weights.ecosystem
+        )
         scored_cards.append((resume, cap, health, eco, composite))
 
     scored_cards.sort(key=lambda x: x[4], reverse=True)

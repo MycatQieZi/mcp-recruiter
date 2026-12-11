@@ -5,7 +5,6 @@ from __future__ import annotations
 from ..core.enums import ScoringPreset
 from ..core.models import ScoreWeights
 
-
 PRESETS: dict[ScoringPreset, ScoreWeights] = {
     ScoringPreset.BALANCED: ScoreWeights(
         capability=0.25, health=0.25, ecosystem=0.25, test=0.25, preset=ScoringPreset.BALANCED,

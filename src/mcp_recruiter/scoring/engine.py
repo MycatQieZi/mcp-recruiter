@@ -4,17 +4,15 @@ from __future__ import annotations
 
 from uuid import uuid4
 
+from ..core.enums import Stage
 from ..core.models import (
     JobDescription,
     Resume,
     ScoreCard,
-    ScoreWeights,
     StageScore,
     TestResult,
 )
-from ..core.enums import Stage
 from ..screening.soft_scorer import score_capability, score_ecosystem, score_health
-from .normalizers import log_normalize
 
 
 class ScoringEngine:

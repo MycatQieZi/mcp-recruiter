@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 from datetime import datetime
 
-from ..core.models import HealthMetrics, EcosystemMetrics, JobDescription, Resume
+from ..core.models import EcosystemMetrics, HealthMetrics, JobDescription, Resume
 
 
 def score_capability(resume: Resume, job: JobDescription) -> float:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from ..core.enums import ExpectedBehavior
 from ..core.llm_client import LLMClient
 from ..core.models import (
     HardRequirements,
@@ -10,7 +11,6 @@ from ..core.models import (
     TestCase,
     TestScenario,
 )
-from ..core.enums import ExpectedBehavior
 
 
 class JobDescriptionGenerator:

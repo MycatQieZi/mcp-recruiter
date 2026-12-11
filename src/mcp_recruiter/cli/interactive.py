@@ -6,17 +6,12 @@ then saves it as a YAML file ready for the pipeline.
 
 from __future__ import annotations
 
-import yaml
 from datetime import datetime
 from pathlib import Path
-from typing import Optional
 
 from rich.console import Console
 from rich.panel import Panel
 from rich.prompt import Confirm, IntPrompt, Prompt
-from rich.table import Table
-
-from ..core.enums import ScoringPreset
 
 console = Console()
 
@@ -133,7 +128,7 @@ def _ask_output_path(default_name: str) -> str:
 # ── Main interactive flow ────────────────────────────────
 
 def interactive_create_job(
-    output_path: Optional[str] = None,
+    output_path: str | None = None,
     use_smart: bool = False,
 ) -> str:
     """Run the full interactive job creation workflow.
@@ -149,7 +144,7 @@ def interactive_create_job(
     return _manual_create_job(output_path)
 
 
-def _smart_create_job(output_path: Optional[str] = None) -> tuple[str, dict]:
+def _smart_create_job(output_path: str | None = None) -> tuple[str, dict]:
     """LLM-assisted smart JD creation from a single natural language description."""
     import asyncio
 
@@ -169,8 +164,8 @@ def _smart_create_job(output_path: Optional[str] = None) -> tuple[str, dict]:
         return "", {}
 
     # Initialize LLM client
-    from ..core.llm_client import LLMClient
     from ..core.config import load_config
+    from ..core.llm_client import LLMClient
     from .jd_llm_generator import JobDescriptionGenerator
 
     config = load_config()
@@ -226,7 +221,7 @@ def _smart_create_job(output_path: Optional[str] = None) -> tuple[str, dict]:
     return str(out.resolve()), {"search_query": primary_query}
 
 
-def _manual_create_job(output_path: Optional[str] = None) -> tuple[str, dict]:
+def _manual_create_job(output_path: str | None = None) -> tuple[str, dict]:
     console.print()
     console.rule("[bold green]创建招聘职位 — 交互式引导[/bold green]")
     console.print(
