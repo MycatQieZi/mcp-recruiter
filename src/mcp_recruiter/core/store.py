@@ -82,8 +82,26 @@ class PipelineStore:
 
     @staticmethod
     def _write_json(path: Path, data: dict) -> None:
+        """Write JSON atomically: write to temp file, then os.replace."""
+        import os
+        import tempfile
+
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(data, indent=2, default=str, ensure_ascii=False), encoding="utf-8")
+        content = json.dumps(data, indent=2, default=str, ensure_ascii=False)
+
+        # Write to temp file in same directory, then atomically replace
+        fd, tmp_path = tempfile.mkstemp(dir=str(path.parent), suffix=".tmp")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                f.write(content)
+            os.replace(tmp_path, path)
+        except Exception:
+            # Clean up temp file on failure
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
+            raise
 
     @staticmethod
     def _read_json(path: Path) -> dict | None:
