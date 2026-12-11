@@ -171,24 +171,56 @@ def run(
 
 
 async def _run_search_phase(expander, aggregator, job, search_query):
-    """Run all async search steps in a single event loop.
+    """Run all async search steps in a single event loop with Rich Progress."""
+    from rich.progress import BarColumn, Progress, SpinnerColumn, TextColumn
 
-    Returns (search_variants, candidates).
-    """
     search_variants = await expander.expand(job)
-    candidates = await aggregator.search_with_variants(search_variants)
 
-    # If multi-variant search returned few results, fall back to basic search
-    if len(candidates) < 5:
-        console.print(
-            "[yellow]Multi-variant search returned few results, trying basic search...[/yellow]"
+    # Track progress per source
+    source_status: dict[str, str] = {}
+    source_counts: dict[str, int] = {}
+
+    def progress_callback(source: str, status: str, count: int):
+        source_status[source] = status
+        source_counts[source] = count
+
+    with Progress(
+        SpinnerColumn(),
+        TextColumn("[progress.description]{task.description}"),
+        BarColumn(),
+        TextColumn("{task.completed}/{task.total}"),
+        console=console,
+    ) as progress:
+        task = progress.add_task("搜索候选人...", total=len(aggregator.sources))
+
+        # Wrap callback to update progress bar
+        def wrapped_callback(source: str, status: str, count: int):
+            progress_callback(source, status, count)
+            if status in ("done", "cached", "failed"):
+                progress.update(task, advance=1)
+                status_icon = {"done": "✓", "cached": "⚡", "failed": "✗"}.get(status, "?")
+                progress.console.print(
+                    f"  {status_icon} {source}: {count} candidates"
+                )
+
+        candidates = await aggregator.search_with_variants(
+            search_variants, progress=wrapped_callback
         )
-        basic_candidates = await aggregator.search(search_query)
-        seen_ids = {c.identifier for c in candidates}
-        for c in basic_candidates:
-            if c.identifier not in seen_ids:
-                seen_ids.add(c.identifier)
-                candidates.append(c)
+
+        # If multi-variant search returned few results, fall back to basic search
+        if len(candidates) < 5:
+            console.print(
+                "[yellow]Multi-variant search returned few results, "
+                "trying basic search...[/yellow]"
+            )
+            basic_candidates = await aggregator.search(
+                search_query, progress=wrapped_callback
+            )
+            seen_ids = {c.identifier for c in candidates}
+            for c in basic_candidates:
+                if c.identifier not in seen_ids:
+                    seen_ids.add(c.identifier)
+                    candidates.append(c)
 
     return search_variants, candidates
 

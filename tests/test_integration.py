@@ -178,3 +178,29 @@ class TestHardFilterIntegration:
         result = apply_hard_filters(resume, req)
         assert result.passed is False
         assert "Stars" in result.reason
+
+
+class TestProgressCallback:
+    """Test progress callback mechanism for search."""
+
+    def test_progress_callback_type(self):
+        """ProgressCallback should be a callable type."""
+        from mcp_recruiter.registry.aggregator import ProgressCallback
+        # ProgressCallback is a type alias, just verify it exists
+        assert ProgressCallback is not None
+
+    def test_aggregator_accepts_progress(self):
+        """RegistryAggregator.search should accept progress parameter."""
+        import inspect
+
+        from mcp_recruiter.registry.aggregator import RegistryAggregator
+        sig = inspect.signature(RegistryAggregator.search)
+        assert "progress" in sig.parameters
+
+    def test_search_with_variants_accepts_progress(self):
+        """RegistryAggregator.search_with_variants should accept progress."""
+        import inspect
+
+        from mcp_recruiter.registry.aggregator import RegistryAggregator
+        sig = inspect.signature(RegistryAggregator.search_with_variants)
+        assert "progress" in sig.parameters

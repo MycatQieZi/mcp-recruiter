@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
 from typing import Any
 
 from ..core.enums import RegistrySource as RS
@@ -18,6 +19,9 @@ from .pypi_source import PyPISource
 from .web_search_source import WebSearchSource
 
 logger = get_logger("registry.aggregator")
+
+# Type alias for progress callback: (source_name, status, count) -> None
+ProgressCallback = Callable[[str, str, int], None]
 
 
 class RegistryAggregator:
@@ -45,7 +49,10 @@ class RegistryAggregator:
 
         self.cache = RegistryCache(cache_dir)
 
-    async def search(self, query: str, limit_per_source: int = 15) -> list[RawCandidate]:
+    async def search(
+        self, query: str, limit_per_source: int = 15,
+        progress: ProgressCallback | None = None,
+    ) -> list[RawCandidate]:
         """Search all sources, deduplicate, and return merged results."""
         all_candidates: list[RawCandidate] = []
 
@@ -54,19 +61,29 @@ class RegistryAggregator:
             cache_key = source_type.value
             cached = self.cache.get(cache_key, query)
             if cached:
-                all_candidates.extend([self._deserialize_candidate(c, source_type) for c in cached])
+                if progress:
+                    progress(source_type.value, "cached", len(cached))
+                all_candidates.extend(
+                    [self._deserialize_candidate(c, source_type) for c in cached]
+                )
                 continue
 
             try:
+                if progress:
+                    progress(source_type.value, "searching", 0)
                 results = await source.search(query, limit=limit_per_source)
                 # Cache results
                 serialized = [self._serialize_candidate(r) for r in results]
                 ttl = self._ttl_for_source(source_type)
                 self.cache.set(cache_key, query, serialized, ttl)
                 all_candidates.extend(results)
+                if progress:
+                    progress(source_type.value, "done", len(results))
             except Exception as e:
                 # Log but continue with other sources
                 logger.warning("Source %s failed: %s", source_type.value, e)
+                if progress:
+                    progress(source_type.value, "failed", 0)
 
         # Deduplicate
         deduped = self._deduplicate(all_candidates)
@@ -97,12 +114,9 @@ class RegistryAggregator:
         self,
         variants: list[SearchQueryVariant],
         limit_per_source: int = 15,
+        progress: ProgressCallback | None = None,
     ) -> list[RawCandidate]:
-        """Search all sources with multiple query variants and merge results.
-
-        Each SearchQueryVariant targets a specific source type with a specific query.
-        Results from all variants are deduplicated and ranked by stars.
-        """
+        """Search all sources with multiple query variants and merge results."""
         all_candidates: list[RawCandidate] = []
         tasks: list[asyncio.Task] = []
 
@@ -110,11 +124,19 @@ class RegistryAggregator:
             source_type: RS, source: RegistrySource, query: str
         ) -> list[RawCandidate]:
             try:
-                return await source.search(query, limit=limit_per_source)
+                if progress:
+                    progress(source_type.value, "searching", 0)
+                result = await source.search(query, limit=limit_per_source)
+                if progress:
+                    progress(source_type.value, "done", len(result))
+                return result
             except Exception as e:
                 logger.warning(
-                    "Source %s query '%s...' failed: %s", source_type.value, query[:40], e,
+                    "Source %s query '%s...' failed: %s",
+                    source_type.value, query[:40], e,
                 )
+                if progress:
+                    progress(source_type.value, "failed", 0)
                 return []
 
         # Group variants by source type and create tasks
@@ -139,11 +161,13 @@ class RegistryAggregator:
 
             tasks.append(_search_source(source_type, source, variant.query_string))
 
-        # Also add the default NPM and MCP_HUB searches using first variant's keywords
+        # Also add the default NPM and MCP_HUB searches
         for source_type, source in self.sources.items():
             if source_type in (RS.NPM, RS.MCP_HUB):
-                for variant in variants[:2]:  # Use first 2 variants
-                    tasks.append(_search_source(source_type, source, variant.query_string))
+                for variant in variants[:2]:
+                    tasks.append(
+                        _search_source(source_type, source, variant.query_string)
+                    )
 
         # Run all tasks concurrently
         if tasks:
@@ -153,6 +177,8 @@ class RegistryAggregator:
 
         # Deduplicate across all sources
         deduped = self._deduplicate(all_candidates)
+        if progress:
+            progress("total", "complete", len(deduped))
         return deduped
 
     @staticmethod
