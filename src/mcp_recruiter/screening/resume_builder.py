@@ -5,37 +5,44 @@ from __future__ import annotations
 import re
 from uuid import uuid4
 
-from ..core.enums import CandidateType
+from ..core.enums import CandidateType, RegistrySource
 from ..core.models import (
     EcosystemMetrics,
     HealthMetrics,
     Resume,
     ToolSignature,
 )
+from ..extensions.registry import ExtensionRegistry
 from ..registry.base import RawCandidate
+
+# Global registry instance
+_registry = ExtensionRegistry()
 
 
 def build_resume(candidate: RawCandidate, details: dict | None = None) -> Resume:
     """Build a standardized Resume from a raw candidate and optional details.
 
-    Uses CandidateTypeHandler to dispatch to the appropriate builder
+    Uses ExtensionRegistry to dispatch to the appropriate handler
     based on the candidate's source type.
     """
-    from ..core.enums import RegistrySource
-    from ..extensions.base import GenericOSSHandler
-
     details = details or {}
 
-    # For non-MCP sources (Web, Awesome, PyPI), use GenericOSSHandler
+    # Determine candidate type from source
     if candidate.source in (
         RegistrySource.WEB_SEARCH,
         RegistrySource.AWESOME,
         RegistrySource.PYPI,
     ):
-        handler = GenericOSSHandler()
+        candidate_type = CandidateType.API
+    else:
+        candidate_type = CandidateType.MCP_TOOL
+
+    # Try to get handler from registry
+    handler = _registry.get(candidate_type)
+    if handler:
         return handler.build_resume_from_candidate(candidate, details)
 
-    # Default: MCP tool handling
+    # Fallback: MCP tool handling
     return _build_mcp_resume(candidate, details)
 
 
