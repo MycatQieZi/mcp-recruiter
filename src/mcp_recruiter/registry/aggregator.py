@@ -12,6 +12,7 @@ from ..core.logging_config import get_logger
 from .awesome_list_source import AwesomeListSource
 from .base import RawCandidate, RegistrySource
 from .cache import RegistryCache
+from .docker_hub_source import DockerHubSource
 from .github_source import GitHubSource
 from .mcp_hub_source import MCPHubSource
 from .npm_source import NpmSource
@@ -34,6 +35,7 @@ class RegistryAggregator:
         enable_web: bool = True,
         enable_awesome: bool = True,
         enable_pypi: bool = True,
+        enable_docker_hub: bool = True,
     ):
         self.sources: dict[RS, RegistrySource] = {
             RS.GITHUB: GitHubSource(token=github_token),
@@ -46,6 +48,8 @@ class RegistryAggregator:
             self.sources[RS.AWESOME] = AwesomeListSource()
         if enable_pypi:
             self.sources[RS.PYPI] = PyPISource()
+        if enable_docker_hub:
+            self.sources[RS.DOCKER_HUB] = DockerHubSource()
 
         self.cache = RegistryCache(cache_dir)
 
@@ -93,8 +97,8 @@ class RegistryAggregator:
         """Deduplicate by preferring GitHub > npm > MCP_Hub > PyPI > Awesome > Web."""
         seen: dict[str, RawCandidate] = {}
         priority = {
-            RS.GITHUB: 6, RS.NPM: 5, RS.MCP_HUB: 4,
-            RS.PYPI: 3, RS.AWESOME: 2, RS.WEB_SEARCH: 1,
+            RS.GITHUB: 7, RS.NPM: 6, RS.MCP_HUB: 5,
+            RS.PYPI: 4, RS.DOCKER_HUB: 3, RS.AWESOME: 2, RS.WEB_SEARCH: 1,
         }
 
         for c in candidates:
@@ -202,6 +206,7 @@ class RegistryAggregator:
             RS.NPM: 21600,
             RS.MCP_HUB: 86400,
             RS.PYPI: 21600,
+            RS.DOCKER_HUB: 21600,
             RS.AWESOME: 86400,
             RS.WEB_SEARCH: 43200,
         }.get(source_type, 3600)

@@ -41,6 +41,45 @@
             .stats { grid-template-columns: repeat(2, 1fr); }
             .charts { grid-template-columns: 1fr; }
         }
+
+        /* Interactive elements */
+        .filter-bar { margin-bottom: 16px; display: flex; align-items: center; gap: 10px; }
+        .filter-bar input {
+            flex: 1; padding: 10px 14px; border: 2px solid #e2e8f0; border-radius: 8px;
+            font-size: 0.95em; outline: none; transition: border-color 0.2s;
+        }
+        .filter-bar input:focus { border-color: #2d5f8a; }
+        .filter-bar label { font-weight: 600; color: #475569; white-space: nowrap; }
+        th.sortable { cursor: pointer; user-select: none; position: relative; }
+        th.sortable:hover { background: #e2e8f0; color: #1a365d; }
+        th.sortable .sort-icon { margin-left: 4px; font-size: 0.75em; opacity: 0.4; }
+        th.sortable.sort-active .sort-icon { opacity: 1; color: #2d5f8a; }
+        tr.candidate-row { cursor: pointer; transition: background 0.15s; }
+        tr.candidate-row:hover { background: #e8f0fe; }
+        tr.candidate-row.row-expanded { background: #e8f0fe; }
+        tr.detail-row { display: none; }
+        tr.detail-row.visible { display: table-row; }
+        tr.detail-row td {
+            padding: 0; border-bottom: 2px solid #e2e8f0;
+        }
+        .detail-content {
+            padding: 16px 20px; background: #f8fafc;
+            animation: slideDown 0.25s ease-out;
+        }
+        @keyframes slideDown {
+            from { opacity: 0; max-height: 0; padding-top: 0; padding-bottom: 0; }
+            to { opacity: 1; max-height: 500px; padding-top: 16px; padding-bottom: 16px; }
+        }
+        .detail-content h4 { color: #1a365d; margin-bottom: 10px; font-size: 0.95em; }
+        .detail-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+        .detail-section h5 { color: #475569; font-size: 0.85em; margin-bottom: 6px; text-transform: uppercase; }
+        .detail-section ul { list-style: none; padding: 0; }
+        .detail-section li { padding: 2px 0; font-size: 0.9em; }
+        .detail-section li::before { content: "•"; color: #2d5f8a; margin-right: 6px; }
+        .factor-bar-container { margin: 4px 0; }
+        .factor-label { font-size: 0.82em; color: #64748b; display: flex; justify-content: space-between; }
+        .factor-bar { height: 6px; background: #e2e8f0; border-radius: 3px; margin-top: 2px; overflow: hidden; }
+        .factor-bar-fill { height: 100%; border-radius: 3px; transition: width 0.3s ease; }
     </style>
 </head>
 <body>
@@ -72,23 +111,33 @@
 
         <div class="section">
             <h2>候选人排名</h2>
-            <table>
+            <div class="filter-bar">
+                <label for="candidate-filter">搜索:</label>
+                <input type="text" id="candidate-filter" placeholder="输入候选人名称进行筛选...">
+            </div>
+            <table id="ranking-table">
                 <thead>
                     <tr>
                         <th>排名</th>
-                        <th>候选人</th>
-                        <th>综合分</th>
-                        <th>能力</th>
-                        <th>健康</th>
-                        <th>生态</th>
-                        <th>测试</th>
+                        <th class="sortable" data-sort="name">候选人 <span class="sort-icon">&#9650;&#9660;</span></th>
+                        <th class="sortable" data-sort="composite">综合分 <span class="sort-icon">&#9650;&#9660;</span></th>
+                        <th class="sortable" data-sort="capability">能力 <span class="sort-icon">&#9650;&#9660;</span></th>
+                        <th class="sortable" data-sort="health">健康 <span class="sort-icon">&#9650;&#9660;</span></th>
+                        <th class="sortable" data-sort="ecosystem">生态 <span class="sort-icon">&#9650;&#9660;</span></th>
+                        <th class="sortable" data-sort="test">测试 <span class="sort-icon">&#9650;&#9660;</span></th>
                         <th>优势</th>
                         <th>风险</th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for card in report.score_cards %}
-                    <tr>
+                    <tr class="candidate-row" data-index="{{ loop.index0 }}"
+                        data-name="{{ card.display_name|lower }}"
+                        data-composite="{{ card.composite_score }}"
+                        data-capability="{{ card.capability_score }}"
+                        data-health="{{ card.health_score }}"
+                        data-ecosystem="{{ card.ecosystem_score }}"
+                        data-test="{{ card.test_score }}">
                         <td class="rank">#{{ card.rank }}</td>
                         <td><strong>{{ card.display_name }}</strong></td>
                         <td class="{% if card.composite_score >= 80 %}score-high{% elif card.composite_score >= 50 %}score-mid{% else %}score-low{% endif %}">
@@ -107,6 +156,57 @@
                             {% for w in card.weaknesses[:2] %}
                             <span class="tag tag-red">{{ w }}</span>
                             {% endfor %}
+                        </td>
+                    </tr>
+                    <tr class="detail-row" data-detail-index="{{ loop.index0 }}">
+                        <td colspan="9">
+                            <div class="detail-content">
+                                <h4>{{ card.display_name }} — 详细评估</h4>
+                                <div class="detail-grid">
+                                    <div class="detail-section">
+                                        <h5>优势 (Strengths)</h5>
+                                        <ul>
+                                            {% for s in card.strengths %}
+                                            <li>{{ s }}</li>
+                                            {% endfor %}
+                                            {% if not card.strengths %}
+                                            <li style="color:#94a3b8;">暂无</li>
+                                            {% endif %}
+                                        </ul>
+                                    </div>
+                                    <div class="detail-section">
+                                        <h5>劣势 (Weaknesses)</h5>
+                                        <ul>
+                                            {% for w in card.weaknesses %}
+                                            <li>{{ w }}</li>
+                                            {% endfor %}
+                                            {% if not card.weaknesses %}
+                                            <li style="color:#94a3b8;">暂无</li>
+                                            {% endif %}
+                                        </ul>
+                                    </div>
+                                    <div class="detail-section">
+                                        <h5>评分明细 (Factor Breakdown)</h5>
+                                        {% if card.factor_breakdown %}
+                                            {% for key, value in card.factor_breakdown.items() %}
+                                            <div class="factor-bar-container">
+                                                <div class="factor-label">
+                                                    <span>{{ key }}</span>
+                                                    <span>{{ "%.2f"|format(value) if value is number else value }}</span>
+                                                </div>
+                                                {% if value is number %}
+                                                <div class="factor-bar">
+                                                    <div class="factor-bar-fill" style="width: {{ [([value * 100, 100]|min if value <= 1.0 else [value, 100]|min), 0]|max }}%; background: #2d5f8a;"></div>
+                                                </div>
+                                                {% endif %}
+                                            </div>
+                                            {% endfor %}
+                                        {% else %}
+                                        <p style="color:#94a3b8; font-size:0.9em;">暂无明细数据</p>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
                         </td>
                     </tr>
                     {% endfor %}
@@ -181,6 +281,95 @@
                     r: { beginAtZero: true, max: 100, ticks: { stepSize: 20 } }
                 }
             }
+        });
+
+        // ── Sort functionality ──
+        const table = document.getElementById('ranking-table');
+        const tbody = table.querySelector('tbody');
+        const headers = table.querySelectorAll('th.sortable');
+        let currentSort = { key: null, asc: true };
+
+        headers.forEach(th => {
+            th.addEventListener('click', () => {
+                const key = th.dataset.sort;
+                if (currentSort.key === key) {
+                    currentSort.asc = !currentSort.asc;
+                } else {
+                    currentSort.key = key;
+                    currentSort.asc = key === 'name';
+                }
+                sortTable(key, currentSort.asc);
+                updateSortIndicators(th);
+            });
+        });
+
+        function sortTable(key, asc) {
+            const rows = Array.from(tbody.querySelectorAll('.candidate-row'));
+            rows.sort((a, b) => {
+                let valA, valB;
+                if (key === 'name') {
+                    valA = a.dataset.name;
+                    valB = b.dataset.name;
+                    return asc ? valA.localeCompare(valB) : valB.localeCompare(valA);
+                }
+                valA = parseFloat(a.dataset[key]) || 0;
+                valB = parseFloat(b.dataset[key]) || 0;
+                return asc ? valA - valB : valB - valA;
+            });
+            // Re-append rows in sorted order along with their detail rows
+            rows.forEach(row => {
+                const idx = row.dataset.index;
+                const detailRow = tbody.querySelector(`tr.detail-row[data-detail-index="${idx}"]`);
+                tbody.appendChild(row);
+                if (detailRow) tbody.appendChild(detailRow);
+            });
+        }
+
+        function updateSortIndicators(activeTh) {
+            headers.forEach(th => {
+                th.classList.remove('sort-active');
+                const icon = th.querySelector('.sort-icon');
+                icon.innerHTML = '&#9650;&#9660;';
+            });
+            activeTh.classList.add('sort-active');
+            const icon = activeTh.querySelector('.sort-icon');
+            icon.innerHTML = currentSort.asc ? '&#9650;' : '&#9660;';
+        }
+
+        // ── Filter functionality ──
+        const filterInput = document.getElementById('candidate-filter');
+        filterInput.addEventListener('input', () => {
+            const query = filterInput.value.toLowerCase().trim();
+            const rows = tbody.querySelectorAll('.candidate-row');
+            rows.forEach(row => {
+                const name = row.dataset.name;
+                const idx = row.dataset.index;
+                const detailRow = tbody.querySelector(`tr.detail-row[data-detail-index="${idx}"]`);
+                const match = name.includes(query);
+                row.style.display = match ? '' : 'none';
+                if (detailRow && !match) {
+                    detailRow.classList.remove('visible');
+                    row.classList.remove('row-expanded');
+                }
+            });
+        });
+
+        // ── Expandable detail rows ──
+        const candidateRows = document.querySelectorAll('.candidate-row');
+        candidateRows.forEach(row => {
+            row.addEventListener('click', () => {
+                const idx = row.dataset.index;
+                const detailRow = tbody.querySelector(`tr.detail-row[data-detail-index="${idx}"]`);
+                if (!detailRow) return;
+                const isVisible = detailRow.classList.contains('visible');
+                if (isVisible) {
+                    detailRow.classList.remove('visible');
+                    row.classList.remove('row-expanded');
+                } else {
+                    detailRow.classList.add('visible');
+                    row.classList.add('row-expanded');
+                }
+            });
         });
     </script>
 </body>

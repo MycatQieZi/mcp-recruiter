@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import subprocess
@@ -197,5 +198,40 @@ p.stdin.end();
         for f in self.workspace_dir.glob("*"):
             if f.is_file():
                 f.unlink()
+
+    async def run_tests_concurrent(
+        self,
+        candidates: list[Resume],
+        scenarios: list[TestScenario],
+        max_concurrent: int = 3,
+    ) -> dict[str, list[TestResult]]:
+        """Run tests for multiple candidates concurrently.
+
+        Each candidate's tests run sequentially, but multiple candidates
+        can be tested in parallel, limited by max_concurrent.
+
+        Returns dict mapping candidate_id (as str) -> list[TestResult].
+        """
+        semaphore = asyncio.Semaphore(max_concurrent)
+        results: dict[str, list[TestResult]] = {}
+
+        async def _run_one_candidate(candidate: Resume) -> tuple[str, list[TestResult]]:
+            async with semaphore:
+                loop = asyncio.get_event_loop()
+                candidate_results: list[TestResult] = []
+                for scenario in scenarios:
+                    result = await loop.run_in_executor(
+                        None, self.test_candidate, candidate, scenario,
+                    )
+                    if result is not None:
+                        candidate_results.append(result)
+                return str(candidate.candidate_id), candidate_results
+
+        tasks = [_run_one_candidate(c) for c in candidates]
+        completed = await asyncio.gather(*tasks)
+        for candidate_id, candidate_results in completed:
+            results[candidate_id] = candidate_results
+
+        return results
 
 

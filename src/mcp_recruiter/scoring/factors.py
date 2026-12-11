@@ -143,6 +143,17 @@ def compute_ecosystem_score(resume: Resume) -> float:
     return sum(s * w for s, w in factors)
 
 
+def compute_security_score(resume: Resume) -> float:
+    """Compute security score (0-1) from security assessment.
+
+    Safer servers get higher scores: returns 1.0 - risk_score.
+    """
+    from .security_scorer import score_security
+
+    assessment = score_security(resume)
+    return 1.0 - assessment.risk_score
+
+
 def compute_test_score(tests: list[TestResult]) -> float:
     """Compute test dimension score (0-1) from individual factors."""
     if not tests:
@@ -151,6 +162,17 @@ def compute_test_score(tests: list[TestResult]) -> float:
     latency = factor_test_latency(_noop_resume(), _noop_job(), tests)
     quality = factor_output_quality(_noop_resume(), _noop_job(), tests)
     return 0.5 * success + 0.25 * quality + 0.25 * latency
+
+
+def compute_compatibility_score(resume: Resume) -> float:
+    """Compute compatibility score (0-1) between resume and current system.
+
+    Delegates to compatibility module for version/OS checking.
+    """
+    from .compatibility import score_compatibility
+
+    result = score_compatibility(resume)
+    return result.score
 
 
 # ── Noop helpers for factor functions that need job/resume ─
@@ -165,3 +187,16 @@ def _noop_resume() -> Resume:
     """Minimal Resume for factor functions that don't use it."""
     from uuid import uuid4
     return Resume(candidate_id=uuid4(), display_name="")
+
+
+# ── Plugin factor integration ────────────────────────────
+
+
+def compute_plugin_score(resume: Resume, job: JobDescription) -> float:
+    """Compute aggregated score from all registered plugin factors.
+
+    Delegates to the global FactorPluginRegistry. Returns 0.0 when no
+    plugins are registered.
+    """
+    from .plugin_factors import get_plugin_registry
+    return get_plugin_registry().compute_plugin_score(resume, job)

@@ -39,6 +39,7 @@ class RegistrySource(StrEnum):
     AWESOME = "awesome"
     WEB_SEARCH = "web_search"
     PYPI = "pypi"
+    DOCKER_HUB = "docker_hub"
 
 
 class ExpectedBehavior(StrEnum):

@@ -199,7 +199,29 @@ class TestResult(BaseModel):
     executed_at: datetime = Field(default_factory=datetime.now)
 
 
+# ── Security Assessment ──────────────────────────────────
+
+
+class SecurityAssessment(BaseModel):
+    """Security risk assessment for an MCP server's tool set."""
+
+    risk_score: float = 0.0  # 0-1, higher = riskier
+    risk_flags: list[str] = Field(default_factory=list)
+    safe_tools: list[str] = Field(default_factory=list)
+    risky_tools: list[str] = Field(default_factory=list)
+
+
 # ── Report ────────────────────────────────────────────────
+
+
+class LLMAssessment(BaseModel):
+    """LLM-generated qualitative assessment of a candidate."""
+
+    summary: str = ""
+    strengths: list[str] = Field(default_factory=list)
+    weaknesses: list[str] = Field(default_factory=list)
+    use_cases: list[str] = Field(default_factory=list)
+    concerns: list[str] = Field(default_factory=list)
 
 
 class PipelineReport(BaseModel):
@@ -214,3 +236,23 @@ class PipelineReport(BaseModel):
     total_tested: int = 0
     recommendation: str = ""
     runner_up: str = ""
+
+
+# ── Comparison ────────────────────────────────────────────
+
+
+class ComparisonResult(BaseModel):
+    """Result of comparing multiple jobs against candidates."""
+
+    matrix: dict[str, dict[str, float]] = Field(
+        default_factory=dict,
+        description="Mapping job_title -> candidate_name -> composite_score",
+    )
+    best_per_job: dict[str, str] = Field(
+        default_factory=dict,
+        description="Mapping job_title -> best candidate_name",
+    )
+    best_job_per_candidate: dict[str, str] = Field(
+        default_factory=dict,
+        description="Mapping candidate_name -> best matching job_title",
+    )

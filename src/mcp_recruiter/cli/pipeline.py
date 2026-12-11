@@ -26,6 +26,7 @@ from ..core.store import PipelineStore
 from ..registry.aggregator import RegistryAggregator
 from ..registry.query_expander import QueryExpander
 from ..reporting.html_render import render_html
+from ..reporting.markdown_renderer import save_markdown
 from ..reporting.terminal_render import render_report
 from ..sandbox.manager import SandboxManager
 from ..sandbox.scenario_loader import load_scenarios_from_yaml
@@ -126,7 +127,7 @@ def create_job(
         return
     run_now = typer.confirm("\n是否立即运行招聘流程?", default=True)
     if run_now:
-        _run_pipeline(path, None, False, meta.get("search_query", ""))
+        _run_pipeline(path, None, False, meta.get("search_query", ""), report_format="html")
 
 
 @app.command()
@@ -145,6 +146,10 @@ def run(
     verbose: bool = typer.Option(False, "--verbose", "-v", help="Enable verbose logging output"),
     dry_run: bool = typer.Option(
         False, "--dry-run", help="Preview JD and search plan without executing",
+    ),
+    report_format: str = typer.Option(
+        "html", "--format", "-f",
+        help="Report output format: html, md, or both (comma-separated)",
     ),
 ):
     """Run the full hiring pipeline (Sea -> Screen -> Written -> Interview).
@@ -167,7 +172,10 @@ def run(
         search_query = search_query or _meta.get("search_query", "")
         job_file = path
 
-    _run_pipeline(job_file, config_file, skip_test, search_query, use_smart=smart, dry_run=dry_run)
+    _run_pipeline(
+        job_file, config_file, skip_test, search_query,
+        use_smart=smart, dry_run=dry_run, report_format=report_format,
+    )
 
 
 async def _run_search_phase(expander, aggregator, job, search_query):
@@ -232,6 +240,7 @@ def _run_pipeline(
     search_query: str,
     use_smart: bool = False,
     dry_run: bool = False,
+    report_format: str = "html",
 ):
     config = load_config(config_file)
     store = PipelineStore(config.data_dir)
@@ -558,12 +567,21 @@ def _run_pipeline(
     # Terminal report
     render_report(report)
 
-    # HTML report
+    # Generate reports in requested formats
     reports_dir = Path(config.reports_dir)
     reports_dir.mkdir(parents=True, exist_ok=True)
-    html_path = reports_dir / f"report_{datetime.now().strftime('%Y%m%d_%H%M%S')}.html"
-    render_html(report, str(html_path))
-    console.print(f"[green]HTML report saved to: {html_path}[/green]")
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    formats = [f.strip().lower() for f in report_format.split(",")]
+
+    if "html" in formats:
+        html_path = reports_dir / f"report_{timestamp}.html"
+        render_html(report, str(html_path))
+        console.print(f"[green]HTML report saved to: {html_path}[/green]")
+
+    if "md" in formats or "markdown" in formats:
+        md_path = reports_dir / f"report_{timestamp}.md"
+        save_markdown(score_cards, job, str(md_path))
+        console.print(f"[green]Markdown report saved to: {md_path}[/green]")
 
     # Save JSON report
     store.save_report(report.model_dump(mode="json"))
